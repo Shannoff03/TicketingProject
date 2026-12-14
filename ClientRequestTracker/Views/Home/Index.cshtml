@@ -1,0 +1,167 @@
+@using ClientRequestTracker.Models
+@{
+    ViewData["Title"] = "FMS Tech • Operations & Support Ticketing Portal";
+}
+
+<div class="py-2">
+    @if (CurrentUser.IsAuthenticated)
+    {
+        <!-- =====================================================================
+             Employee Quick Access Ribbon (Internal Staff Portal)
+             ===================================================================== -->
+        <div class="fms-hero-card p-3 px-md-4 mb-4">
+            <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <h1 class="h4 fw-bold mb-0 text-white">Welcome, @CurrentUser.FullName</h1>
+                    <span class="badge bg-white text-dark">@CurrentUser.Role</span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <a asp-controller="Dashboard" asp-action="Index" class="btn btn-light fw-bold text-dark btn-sm rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-speedometer2 text-primary"></i>
+                        <span>Operations Dashboard</span>
+                    </a>
+                    <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-outline-light btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-2">
+                        <i class="bi bi-ticket-detailed"></i>
+                        <span>Ticket Queue</span>
+                    </a>
+                    @if (CurrentUser.CanWork)
+                    {
+                        <a asp-controller="ClientRequests" asp-action="Create" class="btn btn-outline-light btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-plus-lg"></i>
+                            <span>New Ticket</span>
+                        </a>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+
+    <!-- =====================================================================
+         Visual Hero: Operations & Support Ticketing Showcase
+         ===================================================================== -->
+    <div class="fms-hero-card mb-5 p-4 p-lg-5">
+        <div class="row align-items-center g-4">
+            <div class="col-lg-6">
+                <h1 class="hero-title mb-3" style="font-size: 2.3rem;">
+                    Fleet Operations &amp; <br />
+                    <span>Support Ticket Desk</span>
+                </h1>
+
+                <p class="hero-lead mb-4" style="font-size: 0.95rem; max-width: 500px;">
+                    Internal service and ticketing portal for FMS Tech employees in Abu Dhabi and the UAE. Manage client support requests, field hardware maintenance, device calibrations, and SLA delivery across our fleet tracking network.
+                </p>
+
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    @if (CurrentUser.IsAuthenticated)
+                    {
+                        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-light fw-bold text-dark px-4 py-2 rounded-pill shadow-sm d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-speedometer2 text-primary"></i>
+                            <span>Open Operations Dashboard</span>
+                        </a>
+                        <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-outline-light px-4 py-2 rounded-pill d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-ticket-detailed"></i>
+                            <span>Manage Ticket Queue</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login" class="btn btn-light fw-bold text-dark px-4 py-2 rounded-pill shadow-sm d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-box-arrow-in-right text-primary"></i>
+                            <span>Sign In to Support Desk</span>
+                        </a>
+                        <a asp-controller="Account" asp-action="RegisterRequest" class="btn btn-outline-light px-4 py-2 rounded-pill d-inline-flex align-items-center gap-2">
+                            <i class="bi bi-person-plus"></i>
+                            <span>Request Staff Access</span>
+                        </a>
+                    }
+                </div>
+            </div>
+
+            <!-- Visual Hero Banner (Abu Dhabi Connected Fleet) -->
+            <div class="col-lg-6">
+                <div class="fleet-hero-frame">
+                    <img src="~/images/uae_fleet_telematics.jpg?v=2026.2" alt="FMS Tech Fleet Telematics Support UAE" />
+                    <div class="glass-pill-overlay">
+                        <i class="bi bi-ticket-detailed text-info"></i>
+                        <span>Client Request &bull; Fleet Hardware Support &bull; Abu Dhabi Hub</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         Support Ticketing for Fleet Tracking Systems
+         ===================================================================== -->
+    <div class="mb-5">
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+            <div>
+                <span class="fms-tag mb-1">Service &amp; Operations Desk</span>
+                <h2 class="h4 fw-bold mb-0 text-dark">Fleet Telematics Support &amp; Ticketing</h2>
+            </div>
+        </div>
+
+        <div class="row g-4 align-items-center">
+            <!-- UAE Fleet Operational Command UI Mockup -->
+            <div class="col-lg-7">
+                <div class="fleet-hero-frame" style="max-height: 440px;">
+                    <img src="~/images/fleet_command_uae.jpg?v=2026.4" alt="Fleet Support Command UAE Dashboard" />
+                    <div class="glass-pill-overlay">
+                        <i class="bi bi-shield-check text-success"></i>
+                        <span>Abu Dhabi Service Desk &bull; Live Ticket Tracking</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 Clean, Concise Support & Ticketing Categories -->
+            <div class="col-lg-5">
+                <div class="d-flex flex-column gap-3">
+                    <!-- Feature 1 -->
+                    <div class="fleet-feature-box">
+                        <div class="rounded-circle bg-primary-subtle text-primary p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;">
+                            <i class="bi bi-pin-map-fill"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark small">GPS &amp; Telematics Support Tickets</div>
+                            <div class="text-muted small">Track client requests for GPS unit offline issues, telemetry delays, and SIM/network reconnections.</div>
+                        </div>
+                    </div>
+
+                    <!-- Feature 2 -->
+                    <div class="fleet-feature-box">
+                        <div class="rounded-circle bg-danger-subtle text-danger p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;">
+                            <i class="bi bi-speedometer"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark small">Speed Limiter &amp; Safety Calibrations</div>
+                            <div class="text-muted small">Manage work orders for speed governor recertifications, in-cab fatigue cameras, and safety compliance.</div>
+                        </div>
+                    </div>
+
+                    <!-- Feature 3 -->
+                    <div class="fleet-feature-box">
+                        <div class="rounded-circle bg-success-subtle text-success p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;">
+                            <i class="bi bi-fuel-pump-fill"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark small">Fuel Sensor &amp; Hardware Repairs</div>
+                            <div class="text-muted small">Dispatch technicians for ultrasonic fuel sensor calibrations, wiring checks, and physical unit repairs.</div>
+                        </div>
+                    </div>
+
+                    <!-- Feature 4 -->
+                    <div class="fleet-feature-box">
+                        <div class="rounded-circle bg-info-subtle text-info p-2 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px;">
+                            <i class="bi bi-hourglass-split"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark small">SLA Monitoring &amp; Resolution</div>
+                            <div class="text-muted small">Enforce guaranteed first-response and resolution SLA targets for enterprise fleet clients across the UAE.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

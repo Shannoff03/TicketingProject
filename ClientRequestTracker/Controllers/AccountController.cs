@@ -1,0 +1,361 @@
+using System.Security.Claims;
+using ClientRequestTracker.Models;
+using ClientRequestTracker.Models.ViewModels;
+using ClientRequestTracker.Repositories;
+using ClientRequestTracker.Services;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace ClientRequestTracker.Controllers
+{
+    public class AccountController : Controller
+    {
+        private readonly IUserRepository _users;
+        private readonly ITeamRepository _teams;
+        private readonly IAccountRequestRepository _accountRequests;
+        private readonly IAccountRequestNotificationService _notifications;
+        private readonly IPasswordHasher<AppUser> _hasher;
+        private readonly ICurrentUser _currentUser;
+        private readonly ILogger<AccountController> _logger;
+
+        public AccountController(
+            IUserRepository users,
+            ITeamRepository teams,
+            IAccountRequestRepository accountRequests,
+            IAccountRequestNotificationService notifications,
+            IPasswordHasher<AppUser> hasher,
+            ICurrentUser currentUser,
+            ILogger<AccountController> logger)
+        {
+            _users = users;
+            _teams = teams;
+            _accountRequests = accountRequests;
+            _notifications = notifications;
+            _hasher = hasher;
+            _currentUser = currentUser;
+            _logger = logger;
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult Login(string? returnUrl = null)
+        {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                return RedirectToLocal(returnUrl);
+            }
+
+            return View(new LoginViewModel { ReturnUrl = returnUrl });
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> RegisterRequest()
+        {
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                return RedirectToAction("Index", "Dashboard");
+            }
+
+            var teams = await _teams.GetAllAsync(activeOnly: true);
+            var vm = new AccountRequestViewModel
+            {
+                RequestedRole = Roles.Agent,
+                TeamOptions = BuildTeamOptions(teams),
+                RoleOptions = BuildRequestedRoleOptions(Roles.Agent)
+            };
+            return View(vm);
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        [EnableRateLimiting("register")]
+        public async Task<IActionResult> RegisterRequest(AccountRequestViewModel model)
+        {
+            var teams = await _teams.GetAllAsync(activeOnly: true);
+
+            if (!string.IsNullOrWhiteSpace(model.DesiredUsername) && await _users.UsernameExistsAsync(model.DesiredUsername))
+            {
+                ModelState.AddModelError(nameof(model.DesiredUsername), "This username is already taken. Please choose another or leave it blank.");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                model.TeamOptions = BuildTeamOptions(teams, model.TeamId);
+                model.RoleOptions = BuildRequestedRoleOptions(model.RequestedRole);
+                return View(model);
+            }
+
+            var req = new AccountRequest
+            {
+                FullName = model.FullName.Trim(),
+                Email = model.Email.Trim().ToLowerInvariant(),
+                DesiredUsername = string.IsNullOrWhiteSpace(model.DesiredUsername) ? null : model.DesiredUsername.Trim().ToLowerInvariant(),
+                RequestedRole = model.RequestedRole,
+                TeamId = model.TeamId,
+                JobTitle = string.IsNullOrWhiteSpace(model.JobTitle) ? null : model.JobTitle.Trim(),
+                PhoneNumber = string.IsNullOrWhiteSpace(model.PhoneNumber) ? null : model.PhoneNumber.Trim(),
+                // The form no longer asks for a justification; the column is NOT NULL, so store an empty string.
+                Justification = string.Empty
+            };
+
+            var id = await _accountRequests.CreateAsync(req);
+            var teamName = teams.FirstOrDefault(t => t.Id == model.TeamId)?.Name;
+
+            // Dispatch notification to Admin and Manager
+            await _notifications.NotifyNewRequestAsync(req, teamName);
+
+            TempData["ApplicantFullName"] = req.FullName;
+            TempData["ApplicantEmail"] = req.Email;
+            TempData["ApplicantRole"] = req.RequestedRole;
+            TempData["ApplicantTeam"] = teamName ?? "Not assigned yet";
+
+            return RedirectToAction(nameof(RegisterRequestSuccess));
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult RegisterRequestSuccess()
+        {
+            var vm = new AccountRequestConfirmationViewModel
+            {
+                FullName = TempData["ApplicantFullName"]?.ToString() ?? "Applicant",
+                Email = TempData["ApplicantEmail"]?.ToString() ?? "corporate email",
+                RequestedRole = TempData["ApplicantRole"]?.ToString() ?? "Agent",
+                TeamName = TempData["ApplicantTeam"]?.ToString() ?? "Not assigned yet"
+            };
+            return View(vm);
+        }
+
+        private static IEnumerable<SelectListItem> BuildTeamOptions(IReadOnlyList<Team> teams, int? selectedId = null)
+        {
+            var list = new List<SelectListItem>
+            {
+                new() { Value = "", Text = "-- No team yet (assigned later) --" }
+            };
+            list.AddRange(teams.Select(t => new SelectListItem
+            {
+                Value = t.Id.ToString(),
+                Text = t.Name,
+                Selected = selectedId.HasValue && selectedId.Value == t.Id
+            }));
+            return list;
+        }
+
+        private static IEnumerable<SelectListItem> BuildRequestedRoleOptions(string? selectedRole = null)
+        {
+            return new List<SelectListItem>
+            {
+                new() { Value = Roles.Agent, Text = "Support Employee (Agent) - Work on tickets & triage", Selected = selectedRole == Roles.Agent },
+                new() { Value = Roles.Viewer, Text = "Department Observer (Viewer) - Read-only inspection", Selected = selectedRole == Roles.Viewer },
+                new() { Value = Roles.Manager, Text = "Operations Lead (Manager) - Team supervision", Selected = selectedRole == Roles.Manager }
+            };
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [EnableRateLimiting("login")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Login(LoginViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var user = await _users.GetByUsernameAsync(model.Username);
+            if (user == null || !user.IsActive)
+            {
+                // Audit trail for brute-force and disabled-account attempts (the username is not echoed to the user).
+                _logger.LogWarning("Failed sign-in for {Username} from {Ip}: {Reason}.",
+                    model.Username, HttpContext.Connection.RemoteIpAddress, user == null ? "unknown user" : "inactive account");
+                ModelState.AddModelError(string.Empty, "Invalid username or password.");
+                return View(model);
+            }
+
+            var verification = _hasher.VerifyHashedPassword(user, user.PasswordHash, model.Password);
+            if (verification == PasswordVerificationResult.Failed)
+            {
+                _logger.LogWarning("Failed sign-in for {Username} from {Ip}: wrong password.",
+                    model.Username, HttpContext.Connection.RemoteIpAddress);
+                ModelState.AddModelError(string.Empty, "Invalid username or password.");
+                return View(model);
+            }
+
+            await SignInUserAsync(user, model.RememberMe);
+
+            if (user.MustChangePassword)
+            {
+                return RedirectToAction(nameof(ChangePassword));
+            }
+
+            return RedirectToLocal(model.ReturnUrl);
+        }
+
+        private async Task SignInUserAsync(AppUser user, bool rememberMe)
+        {
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+                new(ClaimTypes.Name, user.Username),
+                new(ClaimTypes.Role, user.Role),
+                new(AppClaims.FullName, user.FullName),
+                new(AppClaims.SecurityStamp, user.SecurityStamp.ToString()),
+                new(AppClaims.MustChangePassword, user.MustChangePassword ? "true" : "false")
+            };
+
+            if (user.TeamId.HasValue)
+            {
+                claims.Add(new(AppClaims.TeamId, user.TeamId.Value.ToString()));
+            }
+
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var principal = new ClaimsPrincipal(identity);
+
+            var authProps = new AuthenticationProperties
+            {
+                IsPersistent = rememberMe,
+                ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddDays(14) : DateTimeOffset.UtcNow.AddHours(10)
+            };
+
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, authProps);
+            await _users.RecordLoginAsync(user.Id);
+
+            _logger.LogInformation("User {Username} logged in successfully.", user.Username);
+        }
+
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> Profile()
+        {
+            var user = await _users.GetAsync(_currentUser.Id);
+            if (user == null)
+            {
+                await HttpContext.SignOutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            ViewBag.IsAdmin = _currentUser.IsAdmin;
+            ViewBag.CanManage = _currentUser.CanManage;
+            ViewBag.CanWork = _currentUser.CanWork;
+            return View(user);
+        }
+
+        [HttpGet]
+        [Authorize]
+        public async Task<IActionResult> HowToUse(string? role = null)
+        {
+            var user = await _users.GetAsync(_currentUser.Id);
+            if (user == null)
+            {
+                await HttpContext.SignOutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            // Non-admin users are strictly shown their assigned role guide.
+            // System Admins can view any role guide (defaults to Admin).
+            string targetRole = (_currentUser.IsAdmin && !string.IsNullOrWhiteSpace(role))
+                ? role
+                : _currentUser.Role;
+
+            ViewBag.TargetRole = targetRole;
+            ViewBag.UserRole = _currentUser.Role;
+            ViewBag.IsAdmin = _currentUser.IsAdmin;
+            ViewBag.CanManage = _currentUser.CanManage;
+            ViewBag.CanWork = _currentUser.CanWork;
+
+            return View(user);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Logout()
+        {
+            await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return RedirectToAction(nameof(Login));
+        }
+
+        [HttpGet]
+        public IActionResult ChangePassword()
+        {
+            var mustChange = User.FindFirstValue(AppClaims.MustChangePassword) == "true";
+            return View(new ChangePasswordViewModel { IsForced = mustChange });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var user = await _users.GetAsync(_currentUser.Id);
+            if (user == null)
+            {
+                await HttpContext.SignOutAsync();
+                return RedirectToAction(nameof(Login));
+            }
+
+            var verify = _hasher.VerifyHashedPassword(user, user.PasswordHash, model.CurrentPassword);
+            if (verify == PasswordVerificationResult.Failed)
+            {
+                ModelState.AddModelError(nameof(model.CurrentPassword), "Current password is incorrect.");
+                return View(model);
+            }
+
+            var newHash = _hasher.HashPassword(user, model.NewPassword);
+            await _users.SetPasswordAsync(user.Id, newHash, mustChange: false);
+
+            // Re-sign in with updated claims (mustChange = false and new security stamp)
+            var updatedUser = await _users.GetAsync(user.Id);
+            if (updatedUser != null)
+            {
+                var claims = new List<Claim>
+                {
+                    new(ClaimTypes.NameIdentifier, updatedUser.Id.ToString()),
+                    new(ClaimTypes.Name, updatedUser.Username),
+                    new(ClaimTypes.Role, updatedUser.Role),
+                    new(AppClaims.FullName, updatedUser.FullName),
+                    new(AppClaims.SecurityStamp, updatedUser.SecurityStamp.ToString()),
+                    new(AppClaims.MustChangePassword, "false")
+                };
+
+                if (updatedUser.TeamId.HasValue)
+                {
+                    claims.Add(new(AppClaims.TeamId, updatedUser.TeamId.Value.ToString()));
+                }
+
+                var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+            }
+
+            TempData["SuccessMessage"] = "Your password has been successfully updated.";
+            return RedirectToAction("Index", "Home");
+        }
+
+        [HttpGet]
+        [AllowAnonymous]
+        public IActionResult AccessDenied()
+        {
+            return View();
+        }
+
+        private IActionResult RedirectToLocal(string? returnUrl)
+        {
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
+            // Signed-in users land on the Home page, which links to the Dashboard and Tickets.
+            return RedirectToAction("Index", "Home");
+        }
+    }
+}

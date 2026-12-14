@@ -1,0 +1,277 @@
+/* SLA Generator page: five-step form with a live document preview.
+   Every rule is scoped under .sla-app so it cannot restyle the shared layout or Bootstrap.
+   Buttons use .sbtn, not .btn, and the toast uses .sla-status, not .toast, to stay clear of Bootstrap's classes.
+   Colours and fonts come from site.css (--fms-*), with fallbacks. */
+.sla-app {
+  --teal: var(--fms-primary, #3b8e99); --teal-d: var(--fms-primary-dark, #2d737c); --teal-dd: var(--fms-primary-darker, #20555c);
+  --teal-soft: var(--fms-primary-subtle, #e6f4f6); --ink: var(--fms-text-main, #0f172a); --ink-2: var(--fms-text-secondary, #475569);
+  --muted: var(--fms-text-muted, #64748b); --line: var(--fms-border, #e2e8f0);
+  --tbc: #b45309; --tbc-bg: #fef3c7; --empty-line: #fcd34d; --empty-bg: #fffbeb; --ok: #15803d;
+  --sans: 'Inter', 'Segoe UI', system-ui, sans-serif; --display: 'Outfit', 'Inter', sans-serif;
+  font: 14px/1.5 var(--sans); color: var(--ink);
+}
+.sla-app *, .sla-app *::before, .sla-app *::after { box-sizing: border-box; }
+.sla-app :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.sla-app [hidden] { display: none !important; }
+
+/* No own width or side padding: the layout's container sets both, so the title lines up with every other page. */
+.sla-app .sla-wrap { padding: 0 0 64px; }
+
+/* Header */
+.sla-app .sla-top { display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap; margin-bottom: 20px; }
+.sla-app .sla-top .grow { flex: 1 1 320px; }
+.sla-app .sla-top h1 { font: 700 clamp(1.9rem, 1.2rem + 1.6vw, 2.6rem)/1.08 var(--display); letter-spacing: -0.02em; margin: 0; color: var(--ink); }
+.sla-app .sla-top p { margin: 4px 0 0; color: var(--ink-2); }
+
+.sla-app .sbtn { font: 500 14px/1.4 var(--sans); border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+.sla-app .sbtn:hover { border-color: var(--teal); color: var(--teal-d); }
+.sla-app .sbtn:disabled { opacity: .6; cursor: progress; }
+.sla-app .sbtn.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+.sla-app .sbtn.primary:hover { background: var(--teal-d); border-color: var(--teal-d); color: #fff; }
+.sla-app .sbtn.link { border: 0; background: none; padding: 2px 0; color: var(--teal-d); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Stepper: the five steps are a real sequence, so they are numbered. */
+.sla-app .sla-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 20px; padding: 0; list-style: none; }
+.sla-app .sla-steps button { width: 100%; text-align: left; border: 0; border-top: 3px solid var(--line); background: none; cursor: pointer; padding: 10px 2px 0; color: var(--muted); }
+.sla-app .sla-steps button b { display: block; font: 600 14px/1.3 var(--display); color: var(--ink-2); }
+.sla-app .sla-steps button small { font-size: 12px; }
+.sla-app .sla-steps button.done small { color: var(--ok); }
+.sla-app .sla-steps button.todo small { color: var(--tbc); }
+.sla-app .sla-steps button:hover b { color: var(--teal-d); }
+.sla-app .sla-steps button[aria-current="step"] { border-top-color: var(--teal); }
+.sla-app .sla-steps button[aria-current="step"] b { color: var(--teal-dd); }
+
+/* Step on the left, document on the right */
+.sla-app .sla-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
+.sla-app .sla-panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 28px 32px 24px; }
+.sla-app .sla-panel h2 { font: 600 20px/1.25 var(--display); margin: 0 0 4px; color: var(--ink); }
+.sla-app .sla-panel h2:focus { outline: none; }
+.sla-app .lead { font-size: 14px; font-weight: 400; color: var(--ink-2); margin: 0 0 24px; max-width: 62ch; }
+.sla-app .group + .group, .sla-app .choice + .group { margin-top: 28px; }
+.sla-app .group h3 { font: 600 15px/1.3 var(--display); margin: 0 0 12px; color: var(--ink); display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sla-app .group h3 small { font: 400 12px var(--sans); color: var(--muted); }
+.sla-app .group h3 .sbtn.link { font-size: 13px; }
+
+.sla-app .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.sla-app .fields.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sla-app .fields .wide { grid-column: 1 / -1; }
+.sla-app label.f { display: flex; flex-direction: column; gap: 5px; margin: 0; }
+.sla-app label.f > span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.sla-app label.f .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+.sla-app input[type=text], .sla-app input[type=email], .sla-app input[type=date] {
+  font: 14px/1.4 var(--sans); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; width: 100%; min-width: 0; }
+.sla-app input[type=text]:focus, .sla-app input[type=email]:focus, .sla-app input[type=date]:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(59, 142, 153, .18); }
+.sla-app input.empty { border-color: var(--empty-line); background: var(--empty-bg); }
+
+/* Rarely changed fields */
+.sla-app details.more { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
+.sla-app details.more summary { display: block; cursor: pointer; font-weight: 500; color: var(--teal-d); list-style: none; }
+.sla-app details.more summary::-webkit-details-marker { display: none; }
+.sla-app details.more summary::before { content: "+"; display: inline-block; width: 1.2em; font-weight: 600; }
+.sla-app details.more[open] summary::before { content: "−"; }
+.sla-app details.more summary small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.sla-app details.more .fields { margin-top: 16px; }
+
+/* Escalation grid */
+
+/* Switch rows */
+.sla-app .toggle-list { border: 1px solid var(--line); border-radius: 10px; }
+.sla-app .trow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 12px 14px; align-items: start; margin: 0; cursor: default; }
+.sla-app label.trow { cursor: pointer; }
+.sla-app .toggle-list > .trow + .trow { border-top: 1px solid var(--line); }
+.sla-app .trow .name { font-weight: 500; }
+.sla-app .trow .desc { font-size: 13px; color: var(--muted); }
+.sla-app .trow .inline { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.sla-app .trow .inline input { flex: 1 1 160px; padding: 7px 10px; }
+.sla-app .trow.off .name { color: var(--muted); }
+.sla-app .trow.off .inline { display: none; }
+.sla-app .svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sla-app .svc-grid > .trow + .trow { border-top: 0; }
+.sla-app .svc-grid > .trow:nth-child(n+3) { border-top: 1px solid var(--line); }
+.sla-app .svc-grid > .trow:nth-child(odd) { border-right: 1px solid var(--line); }
+
+.sla-app .switch { position: relative; display: block; width: 38px; height: 22px; margin-top: 1px; }
+.sla-app .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.sla-app .switch span { position: absolute; inset: 0; background: #cbd5e1; border-radius: 22px; transition: background .15s; }
+.sla-app .switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.sla-app .switch input:checked + span { background: var(--teal); }
+.sla-app .switch input:checked + span::after { transform: translateX(16px); }
+.sla-app .switch input:focus-visible + span { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+.sla-app label.check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; color: var(--ink-2); cursor: pointer; }
+.sla-app label.check.flush { margin-top: 0; }
+.sla-app label.check input { margin-top: 4px; accent-color: var(--teal); flex: none; }
+
+/* Standard or custom terms */
+.sla-app .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sla-app .choice label { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; display: flex; gap: 10px; margin: 0; }
+.sla-app .choice label:has(input:checked) { border-color: var(--teal); background: var(--teal-soft); }
+.sla-app .choice input { accent-color: var(--teal); margin-top: 4px; flex: none; }
+.sla-app .choice b { display: block; font-weight: 600; }
+.sla-app .choice small { color: var(--ink-2); font-size: 13px; }
+
+.sla-app .table-scroll { overflow-x: auto; }
+.sla-app table.terms { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sla-app table.terms th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sla-app table.terms td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.sla-app table.terms td:first-child { font-weight: 600; white-space: nowrap; }
+.sla-app table.terms input { padding: 5px 7px; font-size: 13px; min-width: 110px; }
+.sla-app table.terms .tbc { background: var(--tbc-bg); color: var(--tbc); padding: 0 4px; border-radius: 3px; font-weight: 600; }
+
+/* Review */
+.sla-app .check-list { list-style: none; padding: 0; margin: 0; border: 1px solid var(--line); border-radius: 10px; }
+.sla-app .check-list li { display: flex; gap: 12px; align-items: center; padding: 12px 16px; }
+.sla-app .check-list li + li { border-top: 1px solid var(--line); }
+.sla-app .check-list .mark { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+.sla-app .check-list .ok .mark { background: #dcfce7; color: var(--ok); }
+.sla-app .check-list .warn .mark { background: var(--tbc-bg); color: var(--tbc); }
+.sla-app .check-list .txt { flex: 1; min-width: 0; }
+.sla-app .check-list .txt small { display: block; color: var(--muted); font-size: 12px; }
+.sla-app .gen-box { margin-top: 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sla-app .gen-box .sbtn.primary { padding: 12px 22px; font-size: 15px; }
+.sla-app .gen-box p { margin: 0; color: var(--ink-2); font-size: 13px; flex: 1; min-width: 220px; word-break: break-word; }
+
+.sla-app .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
+.sla-app .nav-row .count { color: var(--muted); font-size: 13px; text-align: center; }
+
+/* Document preview: the real filled .docx drawn by docx-preview, scaled to the column by fitPaper().
+   top: 84px clears the layout's sticky navbar. */
+.sla-app .paper-col { position: sticky; top: 84px; }
+.sla-app .paper-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.sla-app .paper-head b { font: 600 14px var(--display); }
+.sla-app .paper-head small { color: var(--muted); flex: 1; }
+.sla-app .paper-head .sbtn.link { font-size: 13px; }
+.sla-app .paper { position: relative; background: #e5e9ee; border: 1px solid #d5dde6; border-radius: 4px; height: calc(100vh - 140px); min-height: 420px; overflow: auto; }
+.sla-app .paper-msg { margin: 0; padding: 24px; color: var(--ink-2); }
+/* Override docx-preview's grey wrapper padding; its own rules are single-class, so these win. */
+.sla-app .paper .sla-docx-wrapper { background: transparent; padding: 16px; }
+.sla-app .paper .sla-docx-wrapper > section.sla-docx { margin-bottom: 16px; box-shadow: 0 1px 3px rgba(15, 23, 42, .18); }
+/* docx-preview anchors floating pictures in a 0x0 inline-block. Baseline alignment made the full-page cover
+   picture stretch its line to the picture's height, pushing the cover title and copyright boxes off the page. */
+.sla-app .paper section.sla-docx div[style*="inline-block"][style*="width: 0px"] { vertical-align: top; }
+/* "Different first page" with no first-page header or footer: Word leaves the cover without them. */
+/* Removed from layout, not just hidden: a hidden header still took space and pushed the cover picture down. */
+.sla-app .paper section.sla-docx.first-page-blank > header,
+.sla-app .paper section.sla-docx.first-page-blank > footer { display: none; }
+/* The template's theme leaves the complex-script font empty; Word then draws those runs (the cover title
+   and copyright) in Arial. docx-preview leaves the variable undefined, which falls back to a serif. */
+.sla-app .paper section.sla-docx { --docx-minorBidi-font: Arial; --docx-majorBidi-font: Arial; }
+/* Text box paragraphs inherited the font size of the paragraph the box is anchored in (16pt on the cover),
+   which spaced the 9pt copyright lines as if they were 16pt. Word spaces text box lines by their own runs. */
+.sla-app .paper section.sla-docx foreignObject p:not(:empty) { font-size: 0; }
+.sla-app .paper mark.tbc { background: var(--tbc-bg); color: var(--tbc); padding: 0 2px; border-radius: 2px; }
+/* Filled values: clickable, and highlighted wherever the field being edited appears. */
+/* The wrapper must not change the text: docx-preview styles "p.<style> span", which would otherwise
+   override the run's own colour, font and size on this span. */
+.sla-app .paper .sla-f { color: inherit; font: inherit; min-height: 0; cursor: pointer; border-radius: 2px; transition: background-color .2s, box-shadow .2s; }
+.sla-app .paper .sla-f:hover { background: rgba(59, 142, 153, .14); }
+/* The preview is drawn at roughly half size, so the outline is thick enough to survive the zoom. */
+.sla-app .paper .sla-f.hit { background: #fde68a; box-shadow: 0 0 0 4px #f59e0b; animation: sla-hit 1s ease-out 1; }
+@keyframes sla-hit { 0% { box-shadow: 0 0 0 4px #f59e0b, 0 0 0 18px rgba(245, 158, 11, .45); } 100% { box-shadow: 0 0 0 4px #f59e0b, 0 0 0 18px rgba(245, 158, 11, 0); } }
+@media (prefers-reduced-motion: reduce) { .sla-app .paper .sla-f.hit { animation: none; } }
+.sla-app .paper .sla-f.hit mark.tbc { background: transparent; }
+
+/* The template's body font is Myriad Pro, which most PCs do not have. Word then uses the altName from the
+   template's font table (Segoe UI; Corbel for Myriad Pro Cond). These aliases make the preview substitute
+   the same way instead of falling back to a serif. @font-face cannot be scoped; no other page uses these names. */
+@font-face { font-family: 'Myriad Pro'; font-weight: 400; src: local('Myriad Pro'), local('MyriadPro-Regular'), local('Segoe UI'), local('SegoeUI'); }
+@font-face { font-family: 'Myriad Pro'; font-weight: 700; src: local('Myriad Pro Bold'), local('MyriadPro-Bold'), local('Segoe UI Bold'), local('SegoeUI-Bold'); }
+@font-face { font-family: 'Myriad Pro'; font-style: italic; src: local('Myriad Pro Italic'), local('MyriadPro-It'), local('Segoe UI Italic'), local('SegoeUI-Italic'); }
+@font-face { font-family: 'Myriad Pro Cond'; font-weight: 400; src: local('Myriad Pro Condensed'), local('MyriadPro-Cond'), local('Corbel'); }
+@font-face { font-family: 'Myriad Pro Cond'; font-weight: 700; src: local('Myriad Pro Bold Condensed'), local('MyriadPro-BoldCond'), local('Corbel Bold'), local('Corbel-Bold'); }
+
+/* Index page: docx-preview only draws tab leaders in its experimental mode, so the dotted line to the
+   right-aligned page number is drawn here. Word uses the dotted tab stop in the TOC1/TOC3 styles. */
+.sla-app .paper section.sla-docx p[class$="_toc1"] > a,
+.sla-app .paper section.sla-docx p[class$="_toc3"] > a { display: flex; align-items: flex-end; color: inherit; text-decoration: none; }
+.sla-app .paper section.sla-docx p[class$="_toc1"] > a > span:nth-child(2),
+.sla-app .paper section.sla-docx p[class$="_toc3"] > a > span:nth-child(2) { flex: 1; margin: 0 4px 0.3em; border-bottom: 1.5px dotted currentColor; }
+
+/* Edit wording */
+.sla-app .edit-toggle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.sla-app .edit-toggle .switch { width: 34px; height: 20px; }
+.sla-app .edit-toggle .switch span::after { width: 14px; height: 14px; }
+.sla-app .edit-toggle .switch input:checked + span::after { transform: translateX(14px); }
+.sla-app .paper.editing p[data-pid] { cursor: text; outline: 1px dashed transparent; outline-offset: 2px; border-radius: 2px; }
+.sla-app .paper.editing p[data-pid]:hover { outline-color: var(--teal); }
+.sla-app .paper.editing p[data-pid]:focus { outline: 2px solid var(--teal); background: #fff; }
+.sla-app .paper.editing .sla-f { background: var(--teal-soft); box-shadow: inset 0 -1px 0 var(--teal); }
+/* A paragraph whose wording differs from the FMS Tech standard. */
+.sla-app .paper p.edited { box-shadow: -6px 0 0 #f59e0b; background: rgba(254, 243, 199, .55); }
+.sla-app .paper p.flash { animation: sla-hit 1.2s ease-out 1; }
+
+.sla-app .change-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.sla-app .change-list li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; }
+.sla-app .change-list li + li { border-top: 1px solid var(--line); }
+.sla-app .change-list .diff { flex: 1; min-width: 0; font-size: 13px; display: grid; gap: 4px; }
+.sla-app .change-list del { color: var(--muted); text-decoration: line-through; }
+.sla-app .change-list ins { text-decoration: none; color: var(--ink); background: #fef3c7; padding: 0 2px; }
+.sla-app .change-list .acts { display: flex; gap: 12px; align-items: center; flex: none; }
+.sla-app .change-list li.stale b { color: #b91c1c; font-weight: 600; }
+
+/* Larger view: the same preview, pinned over the page. */
+.sla-app .paper-col.big { position: fixed; top: 16px; right: 16px; bottom: 16px; left: 16px; z-index: 1060; background: #fff; border-radius: 12px; padding: 16px 20px 20px; display: flex; flex-direction: column; }
+.sla-app .paper-col.big .paper { flex: 1; height: auto; }
+
+/* FMS Tech team drawer. visibility: hidden keeps its fields out of the tab order while closed. */
+.sla-app .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: #fff; box-shadow: -20px 0 40px -20px rgba(15, 23, 42, .35);
+  transform: translateX(100%); visibility: hidden; transition: transform .2s ease-out, visibility 0s linear .2s; z-index: 1060; display: flex; flex-direction: column; }
+.sla-app .drawer.open { transform: none; visibility: visible; transition: transform .2s ease-out; }
+.sla-app .drawer header { padding: 18px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; }
+.sla-app .drawer header h2 { font: 600 18px var(--display); margin: 0; flex: 1; }
+.sla-app .drawer .body { padding: 20px 24px 32px; overflow: auto; }
+.sla-app .drawer .body > p { color: var(--ink-2); margin: 0 0 20px; }
+.sla-app .scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .3); z-index: 1055; display: none; }
+.sla-app .scrim.open { display: block; }
+
+.sla-app .sla-status { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; display: none; max-width: 640px; z-index: 1080; }
+
+@media (max-width: 1080px) {
+  /* minmax(0, 1fr): a plain 1fr grows to the preview page width (about 800px) and the page scrolls sideways on phones. */
+  .sla-app .sla-main { grid-template-columns: minmax(0, 1fr); }
+  .sla-app .sla-panel, .sla-app .paper-col { min-width: 0; }
+  .sla-app .paper-col { position: static; }
+  .sla-app .paper { height: 560px; }
+}
+@media (max-width: 680px) {
+  .sla-app .sla-wrap { padding: 0 0 32px; }
+  .sla-app .sla-panel { padding: 20px 18px; }
+  .sla-app .fields, .sla-app .fields.three, .sla-app .svc-grid, .sla-app .choice { grid-template-columns: 1fr; }
+  .sla-app .svc-grid > .trow:nth-child(odd) { border-right: 0; }
+  .sla-app .svc-grid > .trow:nth-child(2) { border-top: 1px solid var(--line); }
+  .sla-app .sla-steps button small { display: none; }
+  .sla-app .sla-steps button b { font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .sla-app *, .sla-app .drawer { transition: none !important; } }
+
+/* Saved clients and FMS Tech people (stored in the database) */
+.sla-app select { font: 14px/1.4 var(--sans); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; max-width: 100%; height: 38px; }
+.sla-app select:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(59, 142, 153, .18); }
+
+/* Client bar: one row for the saved client, one quieter row for .json files */
+.sla-app .client-bar { border: 1px solid var(--line); border-radius: 12px; background: #fff; margin: -4px 0 20px; }
+.sla-app .client-bar-main, .sla-app .client-bar-files { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; }
+.sla-app .client-bar-files { border-top: 1px solid var(--line); padding-top: 10px; padding-bottom: 10px; background: #fafbfc; border-radius: 0 0 12px 12px; }
+.sla-app .client-bar-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); width: 44px; flex: none; margin: 0; }
+.sla-app .client-bar-main select { flex: 1 1 260px; max-width: 420px; }
+.sla-app .client-bar-main .sbtn { height: 38px; }
+.sla-app .sbtn.sm { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; font-size: 13px; }
+.sla-app .sbtn.sm svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sla-app .sbtn.danger { color: #b42318; }
+.sla-app .sbtn.danger:hover { border-color: #b42318; color: #912018; }
+.sla-app .client-bar-files .danger { margin-left: auto; }
+
+/* Team drawer: saved-person dropdown above each role, and the saved people list */
+.sla-app .pick-row { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; }
+.sla-app .pick-row select { flex: 1 1 auto; }
+.sla-app .people-list { list-style: none; padding: 0; margin: 0; }
+.sla-app .people-list li { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sla-app .people-list li:last-child { border-bottom: 0; }
+.sla-app .people-list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.sla-app .people-list li small { color: var(--muted); }
+
+@media (max-width: 640px) {
+  .sla-app .client-bar-label { width: 100%; }
+  .sla-app .client-bar-main select, .sla-app .client-bar-main .sbtn { flex: 1 1 100%; max-width: none; }
+  .sla-app .client-bar-files .danger { margin-left: 0; }
+}

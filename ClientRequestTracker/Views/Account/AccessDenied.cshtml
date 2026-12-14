@@ -1,0 +1,27 @@
+@{
+    ViewData["Title"] = "Access Denied";
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 text-center">
+        <div class="mb-4">
+            <span class="rounded-circle d-inline-flex align-items-center justify-content-center"
+                  style="width: 80px; height: 80px; background: #fee2e2; color: #dc2626; font-size: 2.5rem;">
+                <i class="bi bi-shield-x"></i>
+            </span>
+        </div>
+        <h1 class="page-title mb-2">Access Denied</h1>
+        <p class="text-muted mb-4">
+            You do not have administrative or sufficient role privileges to access this area.
+            If you need access, please speak to your manager or system administrator.
+        </p>
+        <div class="d-flex justify-content-center gap-2">
+            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-fms-primary">
+                <i class="bi bi-house me-1"></i> Return to Dashboard
+            </a>
+            <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-fms-secondary">
+                <i class="bi bi-ticket-detailed me-1"></i> View Tickets
+            </a>
+        </div>
+    </div>
+</div>

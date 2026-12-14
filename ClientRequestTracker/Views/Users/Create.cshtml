@@ -1,0 +1,258 @@
+@model ClientRequestTracker.Models.ViewModels.UserFormViewModel
+@{
+    ViewData["Title"] = Model.IsManagerMode ? "Register Team Member" : "Register New User";
+}
+
+<style>
+    .uf-section { padding: 1.5rem 1.75rem; border-bottom: 1px solid var(--fms-border); }
+    .uf-section:last-of-type { border-bottom: 0; }
+    .uf-section-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1.15rem; }
+    .uf-step {
+        width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: var(--fms-primary-subtle); color: var(--fms-primary-dark);
+        font-weight: 700; font-size: 0.85rem;
+    }
+    .uf-section-title { font-weight: 600; font-size: 0.98rem; color: #0f172a; margin: 0; }
+    .uf-section-sub { font-size: 0.78rem; color: #64748b; margin: 0; }
+    .uf-locked {
+        display: flex; align-items: center; gap: 0.5rem;
+        background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 0.5rem;
+        padding: 0.45rem 0.75rem; min-height: 38px;
+    }
+    .uf-toggle {
+        display: flex; gap: 0.75rem; align-items: flex-start; cursor: pointer;
+        padding: 0.85rem 1rem; border: 1px solid var(--fms-border); border-radius: 0.6rem;
+        background: #fff; height: 100%;
+    }
+    .uf-toggle .form-check-input { margin-top: 0.2rem; flex-shrink: 0; }
+    .uf-toggle-title { font-weight: 600; font-size: 0.85rem; color: #0f172a; }
+    .uf-toggle-text { font-size: 0.76rem; color: #64748b; }
+    .uf-footer {
+        display: flex; justify-content: flex-end; gap: 0.5rem;
+        padding: 1rem 1.75rem; background: #f8fafc; border-top: 1px solid var(--fms-border);
+    }
+    .uf-side { position: sticky; top: 1rem; }
+    .uf-role { display: flex; gap: 0.75rem; padding: 0.8rem 0; border-bottom: 1px solid #f1f5f9; }
+    .uf-role:last-child { border-bottom: 0; padding-bottom: 0; }
+    .uf-role-icon {
+        width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 1rem;
+    }
+    .uf-role-name { font-weight: 600; font-size: 0.85rem; color: #0f172a; }
+    .uf-role-text { font-size: 0.76rem; color: #64748b; line-height: 1.4; }
+    @@media (max-width: 575.98px) {
+        .uf-section, .uf-footer { padding-left: 1.1rem; padding-right: 1.1rem; }
+        .uf-footer { flex-direction: column-reverse; }
+        .uf-footer .btn { width: 100%; }
+    }
+</style>
+
+<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-1">@(Model.IsManagerMode ? "Register Team Member" : "Register / Add User")</h1>
+        <div class="text-muted small">
+            @if (Model.IsManagerMode)
+            {
+                <span>Register an employee under your direct supervision. Department: <strong>@(Model.TeamName ?? "Your Department")</strong></span>
+            }
+            else
+            {
+                <span>Create a user account with a role, a team and a reporting manager.</span>
+            }
+        </div>
+    </div>
+    <a asp-action="Index" class="btn btn-fms-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Users</a>
+</div>
+
+@if (Model.FromRequestId.HasValue)
+{
+    <div class="alert alert-success d-flex align-items-center gap-3 p-3 mb-4 border border-success-subtle">
+        <i class="bi bi-file-earmark-check-fill text-success fs-4"></i>
+        <div>
+            <strong class="text-dark">Fulfilling Account Access Request #@Model.FromRequestId</strong>
+            <div class="small text-muted">Details are pre-filled from the request. Check the role and team, then set an initial password.</div>
+        </div>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="fms-card shadow-sm">
+            <form asp-action="Create" method="post" autocomplete="off">
+                <input type="hidden" asp-for="FromRequestId" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger small m-3 mb-0"></div>
+
+                <!-- 1. Personal details -->
+                <div class="uf-section">
+                    <div class="uf-section-head">
+                        <span class="uf-step">1</span>
+                        <div>
+                            <p class="uf-section-title">Personal details</p>
+                            <p class="uf-section-sub">Who the account belongs to and how they sign in.</p>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="FullName" class="form-label required">Full Name</label>
+                            <input asp-for="FullName" class="form-control" placeholder="e.g. John Doe" required autofocus />
+                            <span asp-validation-for="FullName" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label required">Email Address</label>
+                            <input asp-for="Email" type="email" class="form-control" placeholder="jdoe@fms-tech.com" required />
+                            <span asp-validation-for="Email" class="text-danger small"></span>
+                            <div class="form-text small">Official corporate or organizational email address.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Username" class="form-label required">Username</label>
+                            <input asp-for="Username" class="form-control" placeholder="e.g. jdoe" required />
+                            <span asp-validation-for="Username" class="text-danger small"></span>
+                            <div class="form-text small">Used for sign in. Letters, numbers, dot, dash, and underscore only.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Access and team -->
+                <div class="uf-section">
+                    <div class="uf-section-head">
+                        <span class="uf-step">2</span>
+                        <div>
+                            <p class="uf-section-title">Access and team</p>
+                            <p class="uf-section-sub">What the user can do and who they report to.</p>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label asp-for="Role" class="form-label required">Role &amp; Permissions</label>
+                            <select asp-for="Role" asp-items="Model.RoleOptions" class="form-select" required></select>
+                            <span asp-validation-for="Role" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Team / Department</label>
+                            @if (Model.IsManagerMode)
+                            {
+                                <input type="hidden" asp-for="TeamId" />
+                                <div class="uf-locked">
+                                    <i class="bi bi-diagram-3 text-primary"></i>
+                                    <span class="fw-semibold text-dark text-truncate">@(Model.TeamName ?? "Your Department")</span>
+                                </div>
+                                <div class="form-text small">Scoped to your team roster.</div>
+                            }
+                            else
+                            {
+                                <select asp-for="TeamId" asp-items="Model.TeamOptions" class="form-select"></select>
+                                <span asp-validation-for="TeamId" class="text-danger small"></span>
+                            }
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Reporting Manager</label>
+                            @if (Model.IsManagerMode)
+                            {
+                                <input type="hidden" asp-for="ManagerUserId" />
+                                <div class="uf-locked">
+                                    <i class="bi bi-person-badge text-primary"></i>
+                                    <span class="fw-semibold text-dark text-truncate">@(Model.ManagerName ?? "You (Current Manager)")</span>
+                                </div>
+                                <div class="form-text small">This user reports to you.</div>
+                            }
+                            else
+                            {
+                                <select asp-for="ManagerUserId" asp-items="Model.ManagerOptions" class="form-select"></select>
+                                <span asp-validation-for="ManagerUserId" class="text-danger small"></span>
+                                <div class="form-text small">Optional.</div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Sign-in settings -->
+                <div class="uf-section">
+                    <div class="uf-section-head">
+                        <span class="uf-step">3</span>
+                        <div>
+                            <p class="uf-section-title">Sign-in settings</p>
+                            <p class="uf-section-sub">The first password and account status.</p>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="Password" class="form-label required">Initial Password</label>
+                            <input asp-for="Password" type="password" class="form-control" required minlength="8" placeholder="Minimum 8 characters" />
+                            <span asp-validation-for="Password" class="text-danger small"></span>
+                        </div>
+                        <div class="w-100 m-0"></div>
+                        <div class="col-md-6">
+                            <label class="uf-toggle" for="MustChangePassword">
+                                <input asp-for="MustChangePassword" class="form-check-input" />
+                                <span>
+                                    <span class="uf-toggle-title d-block">Change password at first sign-in</span>
+                                    <span class="uf-toggle-text">The user must set their own password before using the portal.</span>
+                                </span>
+                            </label>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="uf-toggle" for="IsActive">
+                                <input asp-for="IsActive" class="form-check-input" />
+                                <span>
+                                    <span class="uf-toggle-title d-block">Account is active</span>
+                                    <span class="uf-toggle-text">The user can sign in as soon as the account is saved.</span>
+                                </span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="uf-footer">
+                    <a asp-action="Index" class="btn btn-fms-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-fms-primary">
+                        <i class="bi bi-person-plus-fill me-1"></i> @(Model.IsManagerMode ? "Register Team Member" : "Register User")
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="uf-side">
+            <div class="fms-card shadow-sm">
+                <div class="fms-card-header">
+                    <span class="fw-semibold text-dark"><i class="bi bi-shield-check me-1 text-primary"></i> Role permissions</span>
+                </div>
+                <div class="fms-card-body pt-2">
+                    <div class="uf-role">
+                        <span class="uf-role-icon bg-info-subtle text-info-emphasis"><i class="bi bi-headset"></i></span>
+                        <div>
+                            <div class="uf-role-name">Agent</div>
+                            <div class="uf-role-text">Works on tickets, updates statuses, adds notes and responds to clients.</div>
+                        </div>
+                    </div>
+                    <div class="uf-role">
+                        <span class="uf-role-icon bg-secondary-subtle text-secondary-emphasis"><i class="bi bi-eye"></i></span>
+                        <div>
+                            <div class="uf-role-name">Viewer</div>
+                            <div class="uf-role-text">Read-only access to tickets and department activity.</div>
+                        </div>
+                    </div>
+                    @if (!Model.IsManagerMode)
+                    {
+                        <div class="uf-role">
+                            <span class="uf-role-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-people"></i></span>
+                            <div>
+                                <div class="uf-role-name">Manager</div>
+                                <div class="uf-role-text">Full team control, ticket reassignment, reports and staff management.</div>
+                            </div>
+                        </div>
+                        <div class="uf-role">
+                            <span class="uf-role-icon bg-danger-subtle text-danger-emphasis"><i class="bi bi-gear"></i></span>
+                            <div>
+                                <div class="uf-role-name">Admin</div>
+                                <div class="uf-role-text">Full system administration, user and team setup.</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

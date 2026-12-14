@@ -1,0 +1,445 @@
+@model ClientRequestTracker.Models.ViewModels.TicketDetailsViewModel
+@{
+    var t = Model.Ticket;
+    ViewData["Title"] = $"{t.RequestCode ?? $"#{t.Id}"} - {t.Title}";
+}
+
+<!-- Breadcrumbs & Quick Context -->
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-1 small">
+                <li class="breadcrumb-item"><a asp-controller="Dashboard" asp-action="Index">Dashboard</a></li>
+                <li class="breadcrumb-item"><a asp-action="Index">Tickets</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@(t.RequestCode ?? $"#{t.Id}")</li>
+            </ol>
+        </nav>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h1 class="page-title page-title-record mb-0">@(t.RequestCode ?? $"#{t.Id}"): @t.Title</h1>
+            <span class="badge-status @TicketStatus.CssClass(t.Status)">@t.Status</span>
+            <span class="badge-prio @TicketPriority.CssClass(t.Priority)">@t.Priority</span>
+            @if (t.SlaDueDate.HasValue)
+            {
+                <span class="badge-sla @(t.Sla switch {
+                    SlaState.Met => "sla-met",
+                    SlaState.OnTrack => "sla-ontrack",
+                    SlaState.AtRisk => "sla-atrisk",
+                    SlaState.Breached => "sla-breached",
+                    _ => "sla-ontrack"
+                })">
+                    SLA: @Text.Relative(t.SlaDueDate.Value)
+                </span>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        @if (Model.CanEdit)
+        {
+            <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-fms-secondary btn-sm">
+                <i class="bi bi-pencil me-1"></i> Edit
+            </a>
+        }
+        @if (Model.CanManage && !t.IsArchived)
+        {
+            <form asp-action="Archive" asp-route-id="@t.Id" method="post" onsubmit="return confirm('Archive ticket @t.RequestCode?');" class="d-inline">
+                <button type="submit" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-archive me-1"></i> Archive
+                </button>
+            </form>
+        }
+        <a asp-action="Index" class="btn btn-fms-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Back to List
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- =================================================================
+         Left Column: Description, Attachments & Timeline
+         ================================================================= -->
+    <div class="col-lg-8">
+        
+        <!-- Description Card -->
+        <div class="fms-card mb-4">
+            <div class="fms-card-header">
+                <div class="fw-bold"><i class="bi bi-text-left text-primary me-2"></i> Request Description</div>
+                <span class="text-muted small">Submitted by @t.DisplayCreator</span>
+            </div>
+            <div class="fms-card-body">
+                <div class="text-secondary" style="white-space: pre-wrap; line-height: 1.6;">@t.Description</div>
+
+                @if (Model.CanSeeInternal && !string.IsNullOrWhiteSpace(t.Remarks))
+                {
+                    <div class="mt-4 p-3 bg-light rounded-3 border">
+                        <div class="fw-bold text-dark small mb-1"><i class="bi bi-sticky me-1"></i> Internal Remarks:</div>
+                        <div class="text-muted small" style="white-space: pre-wrap;">@t.Remarks</div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Attachments Card -->
+        <div class="fms-card mb-4">
+            <div class="fms-card-header">
+                <div class="fw-bold"><i class="bi bi-paperclip text-primary me-2"></i> Attachments (@Model.Attachments.Count)</div>
+            </div>
+            <div class="fms-card-body">
+                @if (Model.Attachments.Count > 0)
+                {
+                    <div class="row g-2 mb-3">
+                        @foreach (var file in Model.Attachments)
+                        {
+                            <div class="col-sm-6">
+                                <div class="p-2 border rounded-3 d-flex align-items-center justify-content-between gap-2 bg-white">
+                                    <div class="d-flex align-items-center gap-2 text-truncate">
+                                        <i class="bi bi-file-earmark-text fs-4 text-primary"></i>
+                                        <div class="text-truncate" style="line-height: 1.2;">
+                                            <a asp-action="DownloadAttachment" asp-route-id="@t.Id" asp-route-attachmentId="@file.Id" class="fw-semibold text-dark text-truncate d-block small">
+                                                @file.FileName
+                                            </a>
+                                            <span class="text-muted" style="font-size: 0.72rem;">
+                                                @Text.FileSize(file.SizeBytes) • @file.UploadedByName
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex align-items-center gap-1">
+                                        <a asp-action="DownloadAttachment" asp-route-id="@t.Id" asp-route-attachmentId="@file.Id" class="btn btn-sm btn-fms-ghost p-1" title="Download">
+                                            <i class="bi bi-download"></i>
+                                        </a>
+                                        @if (Model.CanManage || file.UploadedByUserId == CurrentUser.Id)
+                                        {
+                                            <form asp-action="DeleteAttachment" asp-route-id="@t.Id" asp-route-attachmentId="@file.Id" method="post" class="m-0" onsubmit="return confirm('Delete @file.FileName?');">
+                                                <button type="submit" class="btn btn-sm btn-fms-ghost text-danger p-1" title="Delete">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted small mb-3">No files attached to this request yet.</div>
+                }
+
+                @if (Model.CanEdit)
+                {
+                    <form asp-action="UploadAttachment" asp-route-id="@t.Id" method="post" enctype="multipart/form-data" class="d-flex align-items-center gap-2 pt-2 border-top">
+                        <input type="file" name="file" class="form-control form-control-sm" required />
+                        <button type="submit" class="btn btn-fms-primary btn-sm flex-shrink-0">
+                            <i class="bi bi-cloud-arrow-up"></i> Upload
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+
+        <!-- Activity & Timeline Tabs -->
+        <div class="fms-card">
+            <div class="fms-card-header p-0">
+                <ul class="nav nav-tabs border-0 px-3 pt-2" id="timelineTabs" role="tablist">
+                    <li class="nav-item">
+                        <button class="nav-link active fw-semibold small" id="comments-tab" data-bs-toggle="tab" data-bs-target="#comments-pane" type="button" role="tab">
+                            <i class="bi bi-chat-left-text me-1"></i> Comments & Updates (@Model.Comments.Count)
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link fw-semibold small" id="history-tab" data-bs-toggle="tab" data-bs-target="#history-pane" type="button" role="tab">
+                            <i class="bi bi-clock-history me-1"></i> Audit Trail (@Model.History.Count)
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="fms-card-body">
+                <div class="tab-content" id="timelineContent">
+                    
+                    <!-- Comments Pane -->
+                    <div class="tab-pane fade show active" id="comments-pane" role="tabpanel">
+                        <!-- Add Comment Form -->
+                        @if (Model.CanComment)
+                        {
+                            <form asp-action="AddComment" asp-route-id="@t.Id" method="post" class="mb-4">
+                                <div class="mb-2">
+                                    <textarea name="body" class="form-control" rows="3" placeholder="Write a response or note..." required></textarea>
+                                </div>
+                                <div class="d-flex align-items-center justify-content-between">
+                                    @if (Model.CanSeeInternal)
+                                    {
+                                        <div class="form-check">
+                                            <input type="checkbox" name="isInternal" value="true" class="form-check-input" id="internalNoteCheck" />
+                                            <label class="form-check-label small text-muted" for="internalNoteCheck">
+                                                <i class="bi bi-lock-fill text-warning me-1"></i> Internal Staff Note (Hidden from client)
+                                            </label>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div></div>
+                                    }
+                                    <button type="submit" class="btn btn-fms-primary btn-sm">
+                                        <i class="bi bi-send"></i> Post Comment
+                                    </button>
+                                </div>
+                            </form>
+                        }
+
+                        <!-- Comments List -->
+                        @if (Model.Comments.Count > 0)
+                        {
+                            <div class="d-flex flex-column gap-3">
+                                @foreach (var c in Model.Comments)
+                                {
+                                    <div class="comment-card @(c.IsInternal ? "internal-note" : "")">
+                                        <div class="d-flex align-items-center justify-content-between mb-2">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <span class="user-avatar-circle" style="width: 28px; height: 28px; font-size: 0.72rem; background: @Text.AvatarColor(c.UserFullName);">
+                                                    @Text.Initials(c.UserFullName)
+                                                </span>
+                                                <div>
+                                                    <span class="fw-bold text-dark small">@c.UserFullName</span>
+                                                    <span class="badge bg-light text-muted border ms-1" style="font-size: 0.65rem;">@c.UserRole</span>
+                                                </div>
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2 small text-muted">
+                                                @if (c.IsInternal)
+                                                {
+                                                    <span class="badge bg-warning text-dark"><i class="bi bi-lock-fill"></i> Internal Note</span>
+                                                }
+                                                <span>@Text.Relative(c.CreatedDate)</span>
+                                            </div>
+                                        </div>
+                                        <div class="text-secondary small" style="white-space: pre-wrap;">@c.Body</div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted py-4 small">
+                                No comments posted yet.
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Audit Trail Pane -->
+                    <div class="tab-pane fade" id="history-pane" role="tabpanel">
+                        @if (Model.History.Count > 0)
+                        {
+                            <div class="timeline-list">
+                                @foreach (var h in Model.History)
+                                {
+                                    <div class="timeline-item">
+                                        <div class="timeline-marker">
+                                            <i class="bi @(h.Action switch {
+                                                HistoryActions.Created => "bi-plus-circle",
+                                                HistoryActions.StatusChanged => "bi-arrow-repeat",
+                                                HistoryActions.Assigned => "bi-person-check",
+                                                HistoryActions.Attached => "bi-paperclip",
+                                                HistoryActions.Commented => "bi-chat-left-dots",
+                                                _ => "bi-pencil"
+                                            })"></i>
+                                        </div>
+                                        <div class="small">
+                                            <div>
+                                                <strong class="text-dark">@(h.UserFullName ?? "System")</strong>
+                                                <span class="text-muted">
+                                                    @(h.Action switch {
+                                                        HistoryActions.Created => "created this ticket",
+                                                        HistoryActions.StatusChanged => $"changed status from '{h.OldValue}' to '{h.NewValue}'",
+                                                        HistoryActions.Assigned => $"assigned ticket to '{h.NewValue}'",
+                                                        HistoryActions.Attached => $"attached '{h.NewValue}'",
+                                                        HistoryActions.Commented => $"posted a comment ({h.NewValue})",
+                                                        _ => $"updated {h.FieldName}"
+                                                    })
+                                                </span>
+                                            </div>
+                                            <div class="text-muted" style="font-size: 0.72rem;">@h.CreatedDate.ToString("dd-MMM-yyyy HH:mm:ss")</div>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="text-center text-muted py-4 small">No history entries logged.</div>
+                        }
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================
+         Right Column: Properties, SLA & Quick Actions Sidebar
+         ================================================================= -->
+    <div class="col-lg-4">
+        
+        <!-- Quick Status Card -->
+        @if (Model.CanEdit)
+        {
+            <div class="fms-card mb-4">
+                <div class="fms-card-header">
+                    <div class="fw-bold"><i class="bi bi-lightning-charge text-primary me-2"></i> Update Status</div>
+                </div>
+                <div class="fms-card-body">
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var s in TicketStatus.All)
+                        {
+                            var isCurrent = s == t.Status;
+                            <form asp-action="UpdateStatus" asp-route-id="@t.Id" asp-route-status="@s" method="post" class="m-0">
+                                <button type="submit" class="btn btn-sm @(isCurrent ? "btn-dark disabled" : "btn-fms-secondary")" @(isCurrent ? "disabled" : "")>
+                                    @s
+                                </button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Ticket Properties Card -->
+        <div class="fms-card mb-4">
+            <div class="fms-card-header">
+                <div class="fw-bold"><i class="bi bi-info-circle text-primary me-2"></i> Ticket Details</div>
+            </div>
+            <div class="fms-card-body p-0">
+                <ul class="list-group list-group-flush small">
+                    <!-- Client -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Client:</span>
+                        <span class="fw-semibold text-dark">@t.ClientName</span>
+                    </li>
+
+                    <!-- Type -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Type:</span>
+                        <span class="badge bg-light text-secondary border">@t.RequestType</span>
+                    </li>
+
+                    <!-- Assignee -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Assignee:</span>
+                        @if (!string.IsNullOrEmpty(t.DisplayAssignee))
+                        {
+                            <div class="d-flex align-items-center gap-1">
+                                <span class="user-avatar-circle" style="width: 22px; height: 22px; font-size: 0.65rem; background: @Text.AvatarColor(t.DisplayAssignee);">
+                                    @Text.Initials(t.DisplayAssignee)
+                                </span>
+                                <span class="fw-semibold text-dark">@t.DisplayAssignee</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary-subtle text-secondary">Unassigned</span>
+                        }
+                    </li>
+
+                    <!-- Reporting Manager -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Reporting Manager:</span>
+                        @if (!string.IsNullOrEmpty(t.ManagerName))
+                        {
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                <i class="bi bi-person-badge me-1"></i> @t.ManagerName
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="text-muted small">None assigned</span>
+                        }
+                    </li>
+
+                    @if (Model.CanManage)
+                    {
+                        <!-- Reassign dropdown for Managers -->
+                        <li class="list-group-item py-2 px-3 bg-light">
+                            <form asp-action="Assign" asp-route-id="@t.Id" method="post" class="d-flex align-items-center gap-2">
+                                <select name="assigneeId" class="form-select form-select-sm">
+                                    <option value="">-- Unassign --</option>
+                                    @foreach (var u in Model.Assignees)
+                                    {
+                                        <option value="@u.Id" selected="@(u.Id == t.AssignedToUserId)">@u.FullName</option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-fms-primary btn-sm flex-shrink-0">Assign</button>
+                            </form>
+                        </li>
+                    }
+
+                    <!-- Team -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Team:</span>
+                        <span class="fw-semibold text-dark">@(t.TeamName ?? "General")</span>
+                    </li>
+
+                    <!-- Request Date -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Requested On:</span>
+                        <span class="tabular-nums">@t.RequestDate.ToString("dd-MMM-yyyy HH:mm")</span>
+                    </li>
+
+                    <!-- SLA Due Date -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">SLA Due Date:</span>
+                        @if (t.SlaDueDate.HasValue)
+                        {
+                            <span class="tabular-nums fw-semibold @(DateTime.Now > t.SlaDueDate.Value && !t.IsClosed ? "text-danger" : "text-dark")">
+                                @t.SlaDueDate.Value.ToString("dd-MMM-yyyy HH:mm")
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </li>
+
+                    <!-- Target Date -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Target Date:</span>
+                        @if (t.TargetDate.HasValue)
+                        {
+                            <span class="tabular-nums @(t.IsTargetOverdue ? "text-danger fw-bold" : "")">
+                                @t.TargetDate.Value.ToString("dd-MMM-yyyy")
+                                @if (t.IsTargetOverdue) { <span class="badge bg-danger ms-1">Overdue</span> }
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </li>
+
+                    <!-- Completion Date -->
+                    @if (t.CompletionDate.HasValue)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 bg-success-subtle">
+                            <span class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> Completed On:</span>
+                            <span class="tabular-nums fw-bold text-success">@t.CompletionDate.Value.ToString("dd-MMM-yyyy HH:mm")</span>
+                        </li>
+                    }
+                    else
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                            <span class="text-muted">End Date:</span>
+                            <span class="badge bg-light text-muted border"><i class="bi bi-clock me-1"></i> Active (No End Date)</span>
+                        </li>
+                    }
+
+                    <!-- Created / Updated -->
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 text-muted" style="font-size: 0.75rem;">
+                        <span>Created: @t.CreatedDate.ToString("dd-MMM-yyyy")</span>
+                        <span>Updated: @(t.UpdatedDate?.ToString("dd-MMM-yyyy HH:mm") ?? "-")</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+</div>

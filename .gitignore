@@ -1,0 +1,21 @@
+## Visual Studio / .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+## Uploaded user data
+App_Data/
+ClientRequestTracker/App_Data/
+
+## OS Files
+.DS_Store
+Thumbs.db
+
+## Local-only files (credentials, machine names, paths). Never commit.
+*.local.md
+CLAUDE.local.md
+appsettings.Local.json

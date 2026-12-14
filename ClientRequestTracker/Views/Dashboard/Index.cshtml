@@ -1,0 +1,499 @@
+@model ClientRequestTracker.Models.ViewModels.DashboardViewModel
+@using ClientRequestTracker.Models
+@{
+    ViewData["Title"] = "Operations Dashboard";
+    var counts = ViewBag.Counts as Dictionary<string, int> ?? new Dictionary<string, int>();
+    var recentTickets = ViewBag.RecentTickets as IReadOnlyList<ClientRequest> ?? Array.Empty<ClientRequest>();
+}
+
+<div class="mb-4">
+    <h1 class="page-title">Dashboard</h1>
+</div>
+
+<!-- =====================================================================
+     Unified Operations KPIs (Single Non-Duplicate Grid)
+     ===================================================================== -->
+<div class="row g-3 mb-4">
+    <!-- 1. Active Tickets (Merged My Queue & Active Queue) -->
+    <div class="col-sm-6 col-xl-3">
+        <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="active" class="text-decoration-none">
+            <div class="kpi-card hover-lift" style="--kpi-color: #3b8e99; --kpi-bg: #e6f4f6;">
+                <div class="kpi-label">
+                    <span>Active Tickets</span>
+                    <span class="kpi-icon-pill"><i class="bi bi-ticket-detailed-fill"></i></span>
+                </div>
+                <div class="kpi-value text-dark">@Model.TotalActive</div>
+                <div class="kpi-subtext d-flex justify-content-between align-items-center">
+                    <span><span class="fw-semibold text-dark">@Model.Open</span> new &bull; <span class="fw-semibold text-dark">@Model.InProgress</span> in progress</span>
+                    @if (counts.ContainsKey("mine"))
+                    {
+                        <span class="badge bg-light text-primary border" title="Assigned to me">Mine: @counts["mine"]</span>
+                    }
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- 2. Critical Priority -->
+    <div class="col-sm-6 col-xl-3">
+        <a asp-controller="ClientRequests" asp-action="Index" asp-route-priority="Critical" class="text-decoration-none">
+            <div class="kpi-card hover-lift" style="--kpi-color: #dc2626; --kpi-bg: #fee2e2;">
+                <div class="kpi-label">
+                    <span>Critical Priority</span>
+                    <span class="kpi-icon-pill" style="--kpi-color: #dc2626;"><i class="bi bi-lightning-fill"></i></span>
+                </div>
+                <div class="kpi-value text-danger">@Model.Critical</div>
+                <div class="kpi-subtext">Immediate intervention required</div>
+            </div>
+        </a>
+    </div>
+
+    <!-- 3. SLA Health & Overdue -->
+    <div class="col-sm-6 col-xl-3">
+        <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="overdue" class="text-decoration-none">
+            <div class="kpi-card hover-lift" style="--kpi-color: #d97706; --kpi-bg: #fef3c7;">
+                <div class="kpi-label">
+                    <span>SLA Health</span>
+                    <span class="kpi-icon-pill" style="--kpi-color: #d97706;"><i class="bi bi-hourglass-split"></i></span>
+                </div>
+                <div class="kpi-value @(Model.SlaBreached > 0 ? "text-danger" : "text-dark")">
+                    @Model.SlaBreached
+                    <span class="fs-6 text-muted fw-normal">breached</span>
+                </div>
+                <div class="kpi-subtext d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold text-warning">@Model.SlaAtRisk approaching breach</span>
+                    @if (counts.ContainsKey("overdue"))
+                    {
+                        <span class="badge bg-light text-danger border">Overdue: @counts["overdue"]</span>
+                    }
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <!-- 4. Resolution & SLA Compliance (Merged Completed & Compliance) -->
+    <div class="col-sm-6 col-xl-3">
+        <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="closed" class="text-decoration-none">
+            <div class="kpi-card hover-lift" style="--kpi-color: #059669; --kpi-bg: #d1fae5;">
+                <div class="kpi-label">
+                    <span>SLA Compliance (30d)</span>
+                    <span class="kpi-icon-pill" style="--kpi-color: #059669;"><i class="bi bi-patch-check-fill"></i></span>
+                </div>
+                <div class="kpi-value text-success">@Model.SlaComplianceRate%</div>
+                <div class="kpi-subtext d-flex justify-content-between align-items-center">
+                    <span>Avg: <span class="fw-semibold text-dark">@(Model.AvgResolutionHours.HasValue ? $"{Model.AvgResolutionHours.Value:0.#}h" : "N/A")</span></span>
+                    @if (counts.ContainsKey("closed"))
+                    {
+                        <span class="badge bg-light text-success border">Completed: @counts["closed"]</span>
+                    }
+                </div>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- =====================================================================
+     Middle Analytics Row: Trend Chart & Distributions
+     ===================================================================== -->
+<div class="row g-3 mb-4">
+    <!-- 30-Day Trend Chart -->
+    <div class="col-lg-8">
+        <div class="fms-card h-100">
+            <div class="fms-card-header">
+                <div class="fw-bold"><i class="bi bi-graph-up me-2 text-primary"></i> 30-Day Inflow vs Resolution Trend</div>
+                <span class="badge bg-light text-secondary border">30 Days</span>
+            </div>
+            <div class="fms-card-body">
+                <div style="position: relative; height: 260px; width: 100%;">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Breakdown -->
+    <div class="col-lg-4">
+        <div class="fms-card h-100">
+            <div class="fms-card-header">
+                <div class="fw-bold"><i class="bi bi-pie-chart me-2 text-primary"></i> Status Distribution</div>
+            </div>
+            <div class="fms-card-body d-flex flex-column align-items-center justify-content-center">
+                <div style="position: relative; height: 200px; width: 100%;">
+                    <canvas id="statusChart"></canvas>
+                </div>
+                <div class="w-100 mt-3 pt-2 border-top">
+                    <div class="d-flex justify-content-around small text-muted text-center">
+                        @foreach (var s in Model.ByStatus)
+                        {
+                            <div>
+                                <div class="fw-bold text-dark">@s.Count</div>
+                                <div style="font-size: 0.72rem;">@s.Label</div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =====================================================================
+     Bottom Section: Urgent Tickets & Workload / Activity
+     ===================================================================== -->
+<div class="row g-3">
+    <!-- Urgent SLA Tickets -->
+    <!-- Unified Live Queue Card (Tabbed to eliminate table duplication) -->
+    <div class="col-lg-7">
+        <div class="fms-card h-100">
+            <div class="fms-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <ul class="nav nav-pills card-header-pills" id="queueTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active btn-sm py-1 px-3" id="tab-urgent" data-bs-toggle="pill" data-bs-target="#pane-urgent" type="button" role="tab">
+                            <i class="bi bi-clock-history text-danger me-1"></i> Urgent SLA (@Model.UrgentTickets.Count)
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link btn-sm py-1 px-3" id="tab-recent" data-bs-toggle="pill" data-bs-target="#pane-recent" type="button" role="tab">
+                            <i class="bi bi-list-check text-primary me-1"></i> Recent Tickets (@recentTickets.Count)
+                        </button>
+                    </li>
+                </ul>
+                <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-fms-ghost btn-sm">
+                    View All Queue <i class="bi bi-arrow-right"></i>
+                </a>
+            </div>
+
+            <div class="tab-content" id="queueTabsContent">
+                <!-- 1. Urgent SLA Tab -->
+                <div class="tab-pane fade show active" id="pane-urgent" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="fms-table">
+                            <thead>
+                                <tr>
+                                    <th>Ticket</th>
+                                    <th>Client &amp; Subject</th>
+                                    <th>Priority</th>
+                                    <th>SLA Due</th>
+                                    <th>Assignee</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model.UrgentTickets.Count > 0)
+                                {
+                                    @foreach (var t in Model.UrgentTickets)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <a asp-controller="ClientRequests" asp-action="Details" asp-route-id="@t.Id" class="fw-bold text-primary">
+                                                    @(t.RequestCode ?? $"#{t.Id}")
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold text-truncate" style="max-width: 170px;">@t.Title</div>
+                                                <div class="text-muted small text-truncate" style="max-width: 170px;">@t.ClientName</div>
+                                            </td>
+                                            <td>
+                                                <span class="badge-prio @TicketPriority.CssClass(t.Priority)">
+                                                    @t.Priority
+                                                </span>
+                                            </td>
+                                            <td>
+                                                @if (t.SlaDueDate.HasValue)
+                                                {
+                                                    var isBreached = DateTime.Now > t.SlaDueDate.Value;
+                                                    <span class="badge-sla @(isBreached ? "sla-breached" : "sla-atrisk")">
+                                                        <i class="bi @(isBreached ? "bi-exclamation-octagon" : "bi-hourglass-split")"></i>
+                                                        @Text.Relative(t.SlaDueDate.Value)
+                                                    </span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">-</span>
+                                                }
+                                            </td>
+                                            <td>
+                                                @if (!string.IsNullOrEmpty(t.DisplayAssignee))
+                                                {
+                                                    <div class="d-flex align-items-center gap-1 small">
+                                                        <span class="user-avatar-circle" style="width: 22px; height: 22px; font-size: 0.65rem; background: @Text.AvatarColor(t.DisplayAssignee);">
+                                                            @Text.Initials(t.DisplayAssignee)
+                                                        </span>
+                                                        <span class="text-truncate" style="max-width: 85px;">@t.DisplayAssignee</span>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary-subtle text-secondary small">Unassigned</span>
+                                                }
+                                            </td>
+                                            <td class="text-end">
+                                                <a asp-controller="ClientRequests" asp-action="Details" asp-route-id="@t.Id" class="btn btn-sm btn-fms-secondary" title="Open ticket">
+                                                    <i class="bi bi-arrow-right"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">
+                                            <i class="bi bi-check2-circle fs-3 text-success d-block mb-1"></i>
+                                            No tickets at risk of SLA breach.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 2. Recent Tickets Tab -->
+                <div class="tab-pane fade" id="pane-recent" role="tabpanel">
+                    <div class="table-responsive">
+                        <table class="fms-table">
+                            <thead>
+                                <tr>
+                                    <th>Ticket</th>
+                                    <th>Client &amp; Subject</th>
+                                    <th>Priority</th>
+                                    <th>Status</th>
+                                    <th>Assignee</th>
+                                    <th class="text-end">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (recentTickets.Count > 0)
+                                {
+                                    @foreach (var t in recentTickets)
+                                    {
+                                        <tr>
+                                            <td>
+                                                <a asp-controller="ClientRequests" asp-action="Details" asp-route-id="@t.Id" class="fw-bold text-primary text-decoration-none">
+                                                    @(t.RequestCode ?? $"#{t.Id}")
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <div class="fw-semibold text-dark text-truncate" style="max-width: 170px;">@(t.ClientName ?? "Client")</div>
+                                                <div class="text-muted small text-truncate" style="max-width: 170px;">@t.Title</div>
+                                            </td>
+                                            <td>
+                                                <span class="badge-prio @TicketPriority.CssClass(t.Priority)">
+                                                    @t.Priority
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="badge-status @TicketStatus.CssClass(t.Status)">
+                                                    @t.Status
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <span class="small text-muted text-truncate d-inline-block" style="max-width: 85px;">
+                                                    @(t.DisplayAssignee ?? "Unassigned")
+                                                </span>
+                                            </td>
+                                            <td class="text-end">
+                                                <a asp-controller="ClientRequests" asp-action="Details" asp-route-id="@t.Id" class="btn btn-sm btn-fms-secondary" title="Open ticket">
+                                                    <i class="bi bi-arrow-right"></i>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted py-4">
+                                            <i class="bi bi-inbox fs-3 d-block mb-1 opacity-50"></i>
+                                            No recent tickets recorded in queue.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manager Workload / Recent Activity -->
+    <div class="col-lg-5">
+        @if (CurrentUser.CanManage && Model.Workload.Count > 0)
+        {
+            <!-- Agent Workload (Managers & Admins) -->
+            <div class="fms-card mb-3">
+                <div class="fms-card-header">
+                    <div class="fw-bold"><i class="bi bi-people me-2 text-primary"></i> Team Workload</div>
+                    <span class="text-muted small">Active Queue</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="fms-table">
+                        <thead>
+                            <tr>
+                                <th>Agent</th>
+                                <th class="text-center">Open</th>
+                                <th class="text-center">In Progress</th>
+                                <th class="text-center">Breached</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var w in Model.Workload)
+                            {
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="user-avatar-circle" style="width: 24px; height: 24px; font-size: 0.7rem; background: @Text.AvatarColor(w.Name);">
+                                                @Text.Initials(w.Name)
+                                            </span>
+                                            <span class="fw-semibold">@w.Name</span>
+                                        </div>
+                                    </td>
+                                    <td class="text-center"><span class="badge bg-light text-dark border">@w.OpenCount</span></td>
+                                    <td class="text-center"><span class="badge bg-primary-subtle text-primary border">@w.InProgressCount</span></td>
+                                    <td class="text-center">
+                                        @if (w.BreachedCount > 0)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger border">@w.BreachedCount</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">0</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+
+        <!-- Recent Activity Feed -->
+        <div class="fms-card">
+            <div class="fms-card-header">
+                <div class="fw-bold"><i class="bi bi-activity me-2 text-primary"></i> Recent Activity</div>
+            </div>
+            <div class="p-3">
+                @if (Model.RecentActivity.Count > 0)
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var h in Model.RecentActivity.Take(6))
+                        {
+                            <div class="d-flex align-items-start gap-2 small">
+                                <span class="user-avatar-circle mt-1" style="width: 24px; height: 24px; font-size: 0.68rem; background: @Text.AvatarColor(h.UserFullName);">
+                                    @Text.Initials(h.UserFullName)
+                                </span>
+                                <div class="flex-grow-1">
+                                    <div>
+                                        <span class="fw-bold text-dark">@(h.UserFullName ?? "System")</span>
+                                        <span class="text-muted">
+                                            @(h.Action switch {
+                                                HistoryActions.Created => "created ticket",
+                                                HistoryActions.StatusChanged => $"changed status to '{h.NewValue}' on",
+                                                HistoryActions.Assigned => $"assigned to {h.NewValue} for",
+                                                HistoryActions.Commented => "commented on",
+                                                HistoryActions.Attached => "attached file to",
+                                                _ => "updated"
+                                            })
+                                        </span>
+                                        <a asp-controller="ClientRequests" asp-action="Details" asp-route-id="@h.RequestId" class="fw-semibold text-primary">
+                                            @(h.RequestCode ?? $"#{h.RequestId}")
+                                        </a>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.72rem;">@Text.Relative(h.CreatedDate)</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="text-muted text-center py-3 small">No recent activity recorded.</div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // Trend chart
+        var trendDays = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Select(t => t.Day.ToString("dd MMM"))));
+        var trendCreated = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Select(t => t.Created)));
+        var trendResolved = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Trend.Select(t => t.Resolved)));
+
+        var trendCtx = document.getElementById('trendChart');
+        if (trendCtx) {
+            new Chart(trendCtx, {
+                type: 'line',
+                data: {
+                    labels: trendDays,
+                    datasets: [
+                        {
+                            label: 'Tickets Inflow',
+                            data: trendCreated,
+                            borderColor: '#3b8e99',
+                            backgroundColor: 'rgba(59, 142, 153, 0.1)',
+                            fill: true,
+                            tension: 0.35,
+                            borderWidth: 2,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'Resolved',
+                            data: trendResolved,
+                            borderColor: '#10b981',
+                            backgroundColor: 'transparent',
+                            borderDash: [4, 4],
+                            tension: 0.35,
+                            borderWidth: 2,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top', align: 'end', labels: { boxWidth: 12, font: { size: 11 } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { precision: 0 } },
+                        x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } }
+                    }
+                }
+            });
+        }
+
+        // Status doughnut chart
+        var statusLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByStatus.Select(s => s.Label)));
+        var statusCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByStatus.Select(s => s.Count)));
+        var statusCtx = document.getElementById('statusChart');
+        if (statusCtx) {
+            new Chart(statusCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: statusLabels,
+                    datasets: [{
+                        data: statusCounts,
+                        backgroundColor: ['#64748b', '#2563eb', '#d97706', '#059669', '#dc2626'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    cutout: '72%'
+                }
+            });
+        }
+    });
+</script>
+}

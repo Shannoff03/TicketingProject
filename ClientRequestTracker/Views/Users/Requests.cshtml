@@ -1,0 +1,219 @@
+@model IReadOnlyList<ClientRequestTracker.Models.AccountRequest>
+@{
+    var isAdmin = ViewBag.IsAdmin == true;
+    var currentStatus = ViewBag.CurrentStatus as string ?? "Pending";
+    ViewData["Title"] = "Account Access Requests";
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Account Access Requests</h1>
+            <span class="badge @(isAdmin ? "bg-danger-subtle text-danger border border-danger-subtle" : "bg-primary-subtle text-primary border border-primary-subtle")">
+                <i class="bi @(isAdmin ? "bi-shield-lock" : "bi-people") me-1"></i>@(isAdmin ? "System Admin Mode" : "Team Manager Mode")
+            </span>
+        </div>
+        <div class="text-muted small">
+            @if (isAdmin)
+            {
+                <span>Review corporate access applications across all departments. Approve to provision user credentials, or reject invalid requests.</span>
+            }
+            else
+            {
+                <span>Review corporate access applications submitted for your department. Approve to add employees to your team roster, or reject invalid requests.</span>
+            }
+        </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <a asp-action="Index" class="btn btn-fms-secondary btn-sm">
+            <i class="bi bi-people me-1"></i> Users Roster
+        </a>
+        <a asp-action="Create" class="btn btn-fms-primary btn-sm">
+            <i class="bi bi-person-plus-fill me-1"></i> @(isAdmin ? "Register / Add User" : "Register Team Member")
+        </a>
+    </div>
+</div>
+
+<!-- Status Filter Tabs -->
+<div class="fms-card mb-4">
+    <div class="p-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex gap-2">
+            <a asp-action="Requests" asp-route-status="Pending" class="btn btn-sm @(currentStatus == "Pending" ? "btn-fms-primary" : "btn-fms-secondary")">
+                <i class="bi bi-hourglass-split me-1"></i> Pending Review
+            </a>
+            <a asp-action="Requests" asp-route-status="Approved" class="btn btn-sm @(currentStatus == "Approved" ? "btn-fms-primary" : "btn-fms-secondary")">
+                <i class="bi bi-check-circle me-1"></i> Approved
+            </a>
+            <a asp-action="Requests" asp-route-status="Rejected" class="btn btn-sm @(currentStatus == "Rejected" ? "btn-fms-primary" : "btn-fms-secondary")">
+                <i class="bi bi-x-circle me-1"></i> Rejected
+            </a>
+            <a asp-action="Requests" asp-route-status="" class="btn btn-sm @(string.IsNullOrEmpty(currentStatus) ? "btn-fms-primary" : "btn-fms-secondary")">
+                All Requests
+            </a>
+        </div>
+        <div class="small text-muted">
+            Showing <strong>@Model.Count</strong> @(string.IsNullOrEmpty(currentStatus) ? "total" : currentStatus.ToLower()) request@(Model.Count == 1 ? "" : "s")
+        </div>
+    </div>
+</div>
+
+<div class="fms-card">
+    <div class="table-responsive">
+        <table class="fms-table">
+            <thead>
+                <tr>
+                    <th>Applicant</th>
+                    <th>Desired Username</th>
+                    <th>Requested Role</th>
+                    <th>Department</th>
+                    <th>Contact</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+                            <p class="mb-1 fw-semibold">No access requests found</p>
+                            <p class="small mb-0">There are currently no access requests matching the selected filter status.</p>
+                        </td>
+                    </tr>
+                }
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="user-avatar-circle" style="width: 32px; height: 32px; font-size: 0.8rem; background: @Text.AvatarColor(r.FullName);">
+                                    @Text.Initials(r.FullName)
+                                </span>
+                                <div>
+                                    <div class="fw-bold text-dark">@r.FullName</div>
+                                    <div class="small text-muted"><code>@r.Email</code></div>
+                                    @if (!string.IsNullOrEmpty(r.JobTitle))
+                                    {
+                                        <div class="small text-muted" style="font-size:0.75rem;"><i class="bi bi-briefcase me-1"></i>@r.JobTitle</div>
+                                    }
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(r.DesiredUsername))
+                            {
+                                <code>@r.DesiredUsername</code>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">-</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @(r.RequestedRole switch {
+                                Roles.Admin => "role-admin",
+                                Roles.Manager => "role-manager",
+                                Roles.Agent => "role-agent",
+                                _ => "role-viewer"
+                            })">
+                                @r.RequestedRole
+                            </span>
+                        </td>
+                        <td>
+                            @(r.TeamName ?? "Not assigned yet")
+                        </td>
+                        <td style="max-width: 260px;">
+                            @if (!string.IsNullOrEmpty(r.PhoneNumber))
+                            {
+                                <div class="small text-muted" style="font-size: 0.72rem;">
+                                    <i class="bi bi-telephone me-1"></i>@r.PhoneNumber
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-muted small">-</span>
+                            }
+                        </td>
+                        <td>
+                            @if (r.Status == "Pending")
+                            {
+                                <span class="badge bg-warning-subtle text-warning border">Pending Review</span>
+                            }
+                            else if (r.Status == "Approved")
+                            {
+                                <span class="badge bg-success-subtle text-success border">Approved</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger-subtle text-danger border">Rejected</span>
+                            }
+                        </td>
+                        <td class="small text-muted tabular-nums">
+                            @Text.Relative(r.CreatedDate)
+                        </td>
+                        <td class="text-end">
+                            @if (r.Status == "Pending")
+                            {
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <!-- Approve & Provision Account Action -->
+                                    <a asp-action="Create" asp-route-fromRequestId="@r.Id" class="btn btn-sm btn-fms-primary" title="Approve & Create Account">
+                                        <i class="bi bi-check-lg me-1"></i> Approve
+                                    </a>
+
+                                    <!-- Reject Action Modal Trigger -->
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal-@r.Id" title="Reject Request">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Rejection Modal -->
+                                <div class="modal fade text-start" id="rejectModal-@r.Id" tabindex="-1">
+                                    <div class="modal-dialog modal-sm">
+                                        <div class="modal-content">
+                                            <form asp-action="RejectRequest" method="post">
+                                                <input type="hidden" name="id" value="@r.Id" />
+                                                <div class="modal-header py-2">
+                                                    <h6 class="modal-title fw-bold text-danger">Reject Request</h6>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p class="small text-muted mb-2">
+                                                        Reject account access request from <strong>@r.FullName</strong> (<code>@r.Email</code>)?
+                                                    </p>
+                                                    <div class="mb-2">
+                                                        <label class="form-label small">Rejection Notes (Optional)</label>
+                                                        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="e.g. Not authorized for this department"></textarea>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer py-2">
+                                                    <button type="button" class="btn btn-fms-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn btn-danger btn-sm">Reject Request</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="small text-muted">
+                                    @if (!string.IsNullOrEmpty(r.ProcessedByUserName))
+                                    {
+                                        <span>By @r.ProcessedByUserName</span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(r.AdminNotes))
+                                    {
+                                        <div class="small text-muted fst-italic" style="font-size: 0.72rem;">@r.AdminNotes</div>
+                                    }
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

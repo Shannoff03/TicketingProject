@@ -1,0 +1,4 @@
+__pycache__/
+*_out.txt
+*_results.json
+sec_results.json

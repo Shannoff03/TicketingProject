@@ -1,0 +1,631 @@
+@model IReadOnlyList<ClientRequestTracker.Models.AppUser>
+@{
+    var isAdmin = ViewBag.IsAdmin == true;
+    ViewData["Title"] = isAdmin ? "All Users & Permission Management" : "Team Staff & Assigned Users";
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">@(isAdmin ? "All Users & Permission Management" : "Team Staff & Assigned Users")</h1>
+            @if (isAdmin)
+            {
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                    <i class="bi bi-shield-lock me-1"></i>System Admin Mode
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                    <i class="bi bi-people me-1"></i>Team Manager Mode
+                </span>
+            }
+        </div>
+        @if (!isAdmin)
+        {
+            <div class="text-muted small">
+                <span>Department: <strong>@(ViewBag.TeamName ?? "My Department")</strong>. View staff assigned under your supervision or created by you, register new team members, and manage access credentials.</span>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <a asp-action="Requests" class="btn btn-fms-secondary btn-sm position-relative">
+            <i class="bi bi-inbox me-1"></i> Access Requests
+            @if (ViewBag.PendingRequestsCount is int pCount && pCount > 0)
+            {
+                <span class="badge bg-danger ms-1">@pCount</span>
+            }
+        </a>
+        <a asp-action="Create" class="btn btn-fms-primary btn-sm">
+            <i class="bi bi-person-plus-fill me-1"></i> @(isAdmin ? "Register / Add User" : "Register / Add Team User")
+        </a>
+    </div>
+</div>
+
+@if (ViewBag.PendingRequestsCount is int pendingCount && pendingCount > 0)
+{
+    <div class="alert alert-info d-flex align-items-center justify-content-between p-3 rounded-3 mb-4 shadow-sm border border-info-subtle">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-bell-fill fs-5 text-primary"></i>
+            <div>
+                <strong class="text-dark">@pendingCount Account Access Request@(pendingCount > 1 ? "s" : "") Pending:</strong>
+                <span class="text-muted small ms-1">New applicants have submitted registration requests awaiting your verification and credential provisioning.</span>
+            </div>
+        </div>
+        <a asp-action="Requests" class="btn btn-sm btn-fms-primary rounded-pill px-3 fw-semibold">
+            <i class="bi bi-inbox-fill me-1"></i> Review Requests (@pendingCount)
+        </a>
+    </div>
+}
+
+<!-- Fast View Switcher Tabs -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 p-2 bg-light rounded-3 border">
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Index" class="btn btn-sm btn-fms-primary px-3 shadow-sm">
+            <i class="bi bi-people me-1"></i> All Users Roster
+        </a>
+        <a asp-action="Managers" class="btn btn-sm btn-outline-secondary px-3">
+            <i class="bi bi-person-badge me-1"></i> By Reporting Manager
+        </a>
+        <a asp-controller="Teams" asp-action="Index" class="btn btn-sm btn-outline-secondary px-3">
+            <i class="bi bi-diagram-3 me-1"></i> By Department / Team
+        </a>
+    </div>
+    <div class="small text-muted pe-2">
+        Showing: <strong class="text-dark">@Model.Count</strong> users
+    </div>
+</div>
+
+@{
+    var teams = ViewBag.TeamOptions as IReadOnlyList<ClientRequestTracker.Models.Team> ?? new List<ClientRequestTracker.Models.Team>();
+    var managers = ViewBag.ManagerOptions as IReadOnlyList<ClientRequestTracker.Models.AppUser> ?? new List<ClientRequestTracker.Models.AppUser>();
+    string currentSort = ViewBag.SortBy as string ?? "";
+    int activeFilterCount = ViewBag.ActiveFilterCount is int fc ? fc : 0;
+    int? selectedTeamId = ViewBag.TeamId as int?;
+    int? selectedManagerId = ViewBag.ManagerId as int?;
+    string? selectedStatus = ViewBag.Status as string;
+    string? selectedRole = ViewBag.Role as string;
+    string? selectedTickets = ViewBag.Tickets as string;
+    string? selectedActivity = ViewBag.Activity as string;
+}
+
+    <div class="fms-card mb-4">
+        <div class="p-3">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    @if (activeFilterCount > 0)
+                    {
+                        <span class="badge bg-primary rounded-pill">@activeFilterCount active filter@(activeFilterCount > 1 ? "s" : "")</span>
+                    }
+                </div>
+                <div class="small text-muted">
+                    Showing <strong class="text-dark">@Model.Count</strong> registered user@(Model.Count != 1 ? "s" : "")
+                </div>
+            </div>
+
+            <form asp-action="Index" method="get">
+                <input type="hidden" name="sortBy" value="@currentSort" />
+                <div class="row g-2 align-items-end">
+                    <!-- Column: User / Username / Email -->
+                    <div class="col-12 col-md-6 col-lg-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">
+                            <i class="bi bi-person me-1"></i>Search User / Email
+                        </label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, username, email..." />
+                        </div>
+                    </div>
+
+                    <!-- Column: Role & Permissions -->
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <label class="form-label small fw-semibold text-muted mb-1">
+                            <i class="bi bi-shield-check me-1"></i>Role & Permission
+                        </label>
+                        <select name="role" class="form-select form-select-sm">
+                            <option value="">@(isAdmin ? "All Roles" : "All Team Roles")</option>
+                            @if (isAdmin)
+                            {
+                                @foreach (var r in Roles.All)
+                                {
+                                    <option value="@r" selected="@(selectedRole == r)">@r</option>
+                                }
+                            }
+                            else
+                            {
+                                <option value="@Roles.Agent" selected="@(selectedRole == Roles.Agent)">Agent</option>
+                                <option value="@Roles.Viewer" selected="@(selectedRole == Roles.Viewer)">Viewer</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Column: Team / Department -->
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <label class="form-label small fw-semibold text-muted mb-1">
+                            <i class="bi bi-diagram-3 me-1"></i>Department / Team
+                        </label>
+                        <select name="teamId" class="form-select form-select-sm">
+                            <option value="">All Teams</option>
+                            <option value="-1" selected="@(selectedTeamId == -1)">-- No Team Assigned --</option>
+                            @foreach (var t in teams)
+                            {
+                                <option value="@t.Id" selected="@(selectedTeamId == t.Id)">@t.Name</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Column: Reporting Manager -->
+                    @if (isAdmin)
+                    {
+                        <div class="col-6 col-md-3 col-lg-2">
+                            <label class="form-label small fw-semibold text-muted mb-1">
+                                <i class="bi bi-person-badge me-1"></i>Reporting Manager
+                            </label>
+                            <select name="managerId" class="form-select form-select-sm">
+                                <option value="">All Managers</option>
+                                <option value="-1" selected="@(selectedManagerId == -1)">-- Independent / No Manager --</option>
+                                @foreach (var m in managers)
+                                {
+                                    <option value="@m.Id" selected="@(selectedManagerId == m.Id)">@m.FullName (@m.Role)</option>
+                                }
+                            </select>
+                        </div>
+                    }
+
+                    <!-- Column: Account Status -->
+                    <div class="col-6 col-md-3 col-lg-1">
+                        <label class="form-label small fw-semibold text-muted mb-1">
+                            <i class="bi bi-toggle-on me-1"></i>Status
+                        </label>
+                        <select name="status" class="form-select form-select-sm">
+                            <option value="">All</option>
+                            <option value="active" selected="@(selectedStatus == "active")">Active</option>
+                            <option value="inactive" selected="@(selectedStatus == "inactive" || selectedStatus == "deactivated")">Inactive</option>
+                        </select>
+                    </div>
+
+                    <!-- Column: Open Tickets -->
+                    <div class="col-6 col-md-3 col-lg-1">
+                        <label class="form-label small fw-semibold text-muted mb-1">
+                            <i class="bi bi-ticket-perforated me-1"></i>Tickets
+                        </label>
+                        <select name="tickets" class="form-select form-select-sm">
+                            <option value="">All</option>
+                            <option value="open" selected="@(selectedTickets == "open")">Has Open</option>
+                            <option value="none" selected="@(selectedTickets == "none")">0 Tickets</option>
+                        </select>
+                    </div>
+
+                    <!-- Column: Last Active -->
+                    <div class="col-6 col-md-3 col-lg-1">
+                        <label class="form-label small fw-semibold text-muted mb-1">
+                            <i class="bi bi-clock-history me-1"></i>Active
+                        </label>
+                        <select name="activity" class="form-select form-select-sm">
+                            <option value="">All</option>
+                            <option value="active_30d" selected="@(selectedActivity == "active_30d")">&lt; 30d</option>
+                            <option value="never" selected="@(selectedActivity == "never")">Never</option>
+                        </select>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="col-12 col-md-6 col-lg-auto d-flex gap-2 ms-auto">
+                        <button type="submit" class="btn btn-fms-primary btn-sm px-3 fw-semibold flex-grow-1 flex-md-grow-0">
+                            <i class="bi bi-funnel-fill me-1"></i> Apply Filters
+                        </button>
+                        @if (activeFilterCount > 0 || !string.IsNullOrEmpty(currentSort))
+                        {
+                            <a asp-action="Index" class="btn btn-fms-secondary btn-sm px-2" title="Reset all filters and sorting">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
+                            </a>
+                        }
+                    </div>
+                </div>
+            </form>
+
+            @if (activeFilterCount > 0)
+            {
+                <div class="d-flex flex-wrap align-items-center gap-2 pt-3 mt-3 border-top">
+                    <span class="small text-muted fw-semibold"><i class="bi bi-check2-circle me-1 text-success"></i>Active:</span>
+
+                    @if (!string.IsNullOrEmpty(ViewBag.Search))
+                    {
+                        <a asp-action="Index" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Search: <strong>"@ViewBag.Search"</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(selectedRole))
+                    {
+                        <a asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Role: <strong>@selectedRole</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+                    @if (selectedTeamId.HasValue)
+                    {
+                        var teamName = selectedTeamId.Value == -1 ? "No Team Assigned" : (teams.FirstOrDefault(t => t.Id == selectedTeamId.Value)?.Name ?? "Team #" + selectedTeamId.Value);
+                        <a asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Team: <strong>@teamName</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+                    @if (selectedManagerId.HasValue)
+                    {
+                        var mgrName = selectedManagerId.Value == -1 ? "No Manager Assigned" : (managers.FirstOrDefault(m => m.Id == selectedManagerId.Value)?.FullName ?? "Manager #" + selectedManagerId.Value);
+                        <a asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Manager: <strong>@mgrName</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(selectedStatus))
+                    {
+                        <a asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Status: <strong>@(selectedStatus == "active" ? "Active" : "Inactive")</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(selectedTickets))
+                    {
+                        <a asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-activity="@selectedActivity" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Tickets: <strong>@(selectedTickets == "open" ? "Has Open" : "0 Open")</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+                    @if (!string.IsNullOrEmpty(selectedActivity))
+                    {
+                        <a asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-sortBy="@currentSort"
+                           class="badge bg-white text-dark border shadow-sm text-decoration-none py-1 px-2 d-inline-flex align-items-center gap-1">
+                            <span>Activity: <strong>@(selectedActivity == "active_30d" ? "< 30 Days" : "Never")</strong></span>
+                            <i class="bi bi-x-circle-fill text-muted"></i>
+                        </a>
+                    }
+
+                    <a asp-action="Index" class="btn btn-link btn-sm text-danger p-0 ms-auto small text-decoration-none">
+                        <i class="bi bi-trash3 me-1"></i>Clear all filters
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="fms-card">
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr>
+                        <!-- Column: User -->
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "name_asc" ? "name_desc" : "name_asc")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Full Name">
+                                <span>User</span>
+                                <i class="bi @(currentSort == "name_asc" ? "bi-sort-alpha-down text-primary" : (currentSort == "name_desc" ? "bi-sort-alpha-up-alt text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <!-- Column: Username -->
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "username_asc" ? "username_desc" : "username_asc")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Username">
+                                <span>Username</span>
+                                <i class="bi @(currentSort == "username_asc" ? "bi-sort-alpha-down text-primary" : (currentSort == "username_desc" ? "bi-sort-alpha-up-alt text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <!-- Column: Role & Permissions -->
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "role" ? "role_desc" : "role")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Role">
+                                <span>Role & Permissions</span>
+                                <i class="bi @(currentSort == "role" ? "bi-sort-down text-primary" : (currentSort == "role_desc" ? "bi-sort-up text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <!-- Column: Team -->
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "team" ? "team_desc" : "team")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Team">
+                                <span>Team</span>
+                                <i class="bi @(currentSort == "team" ? "bi-sort-alpha-down text-primary" : (currentSort == "team_desc" ? "bi-sort-alpha-up-alt text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <!-- Column: Manager -->
+                        @if (isAdmin)
+                        {
+                            <th>
+                                <a asp-action="Index"
+                                   asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                                   asp-route-sortBy="@(currentSort == "manager" ? "manager_desc" : "manager")"
+                                   class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Reporting Manager">
+                                    <span>Manager</span>
+                                    <i class="bi @(currentSort == "manager" ? "bi-sort-alpha-down text-primary" : (currentSort == "manager_desc" ? "bi-sort-alpha-up-alt text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                                </a>
+                            </th>
+                        }
+
+                        <!-- Column: Open Tickets -->
+                        <th class="text-center">
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "tickets_desc" ? "tickets_asc" : "tickets_desc")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Open Ticket Load">
+                                <span>Open Tickets</span>
+                                <i class="bi @(currentSort == "tickets_desc" ? "bi-sort-numeric-down-alt text-primary" : (currentSort == "tickets_asc" ? "bi-sort-numeric-down text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <!-- Column: Status -->
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "status" ? "status_inactive" : "status")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Active Status">
+                                <span>Status</span>
+                                <i class="bi @(currentSort == "status" ? "bi-sort-down text-primary" : (currentSort == "status_inactive" ? "bi-sort-up text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <!-- Column: Last Active -->
+                        <th>
+                            <a asp-action="Index"
+                               asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
+                               asp-route-sortBy="@(currentSort == "activity_recent" ? "activity_old" : "activity_recent")"
+                               class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Last Login Activity">
+                                <span>Last Active</span>
+                                <i class="bi @(currentSort == "activity_recent" ? "bi-sort-numeric-down-alt text-primary" : (currentSort == "activity_old" ? "bi-sort-numeric-down text-primary" : "bi-arrow-down-up opacity-25"))"></i>
+                            </a>
+                        </th>
+
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="@(isAdmin ? 9 : 8)" class="text-center py-5 text-muted">
+                                <i class="bi bi-funnel fs-1 d-block mb-2 opacity-50"></i>
+                                <p class="mb-1 fw-semibold">No users found matching your filters</p>
+                                <p class="small mb-3">@(activeFilterCount > 0 ? "Try loosening or resetting your filter criteria to show more results." : (isAdmin ? "No users exist in the system yet." : "There are currently no staff members assigned under you."))</p>
+                                <div class="d-flex justify-content-center gap-2">
+                                    @if (activeFilterCount > 0)
+                                    {
+                                        <a asp-action="Index" class="btn btn-sm btn-fms-secondary">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Filters
+                                        </a>
+                                    }
+                                    <a asp-action="Create" class="btn btn-sm btn-fms-primary">
+                                        <i class="bi bi-person-plus-fill me-1"></i> @(isAdmin ? "Register New User" : "Register Team Member")
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                    @foreach (var u in Model)
+                    {
+                        <tr class="@(!u.IsActive ? "opacity-75 bg-light" : "")">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="user-avatar-circle" style="width: 32px; height: 32px; font-size: 0.8rem; background: @Text.AvatarColor(u.FullName);">
+                                        @Text.Initials(u.FullName)
+                                    </span>
+                                    <div>
+                                        <div class="fw-bold text-dark">
+                                            @u.FullName
+                                            @if (!u.IsActive)
+                                            {
+                                                <span class="badge bg-danger-subtle text-danger ms-1" style="font-size:0.65rem;">Deactivated</span>
+                                            }
+                                        </div>
+                                        <div class="text-muted small">@(u.Email ?? "No email")</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><code>@u.Username</code></td>
+                            <td>
+                                <span class="badge @(u.Role switch {
+                                    Roles.Admin => "role-admin",
+                                    Roles.Manager => "role-manager",
+                                    Roles.Agent => "role-agent",
+                                    _ => "role-viewer"
+                                })">
+                                    @u.Role
+                                </span>
+                                <div class="small text-muted" style="font-size:0.75rem;">
+                                    @(u.Role switch {
+                                        Roles.Admin => "Full System Access",
+                                        Roles.Manager => "Manage Team & Staff",
+                                        Roles.Agent => "Work & Update Tickets",
+                                        _ => "Read-Only View"
+                                    })
+                                </div>
+                            </td>
+                            <td>@(u.TeamName ?? "-")</td>
+                            @if (isAdmin)
+                            {
+                                <td>
+                                    @if (!string.IsNullOrEmpty(u.ManagerName))
+                                    {
+                                        <span class="small fw-semibold text-dark"><i class="bi bi-person-badge text-muted me-1"></i>@u.ManagerName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">-</span>
+                                    }
+                                </td>
+                            }
+                            <td class="text-center">
+                                @if (u.OpenTicketCount > 0)
+                                {
+                                    <span class="badge bg-primary-subtle text-primary border">@u.OpenTicketCount</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">0</span>
+                                }
+                            </td>
+                            <td>
+                                @if (u.IsActive)
+                                {
+                                    <span class="badge bg-success-subtle text-success border">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary border">Inactive</span>
+                                }
+                                @if (u.MustChangePassword)
+                                {
+                                    <span class="badge bg-warning-subtle text-warning border ms-1" title="Must change password at next login">Pwd Req.</span>
+                                }
+                            </td>
+                            <td class="tabular-nums small text-muted">
+                                @(u.LastLoginDate.HasValue ? Text.Relative(u.LastLoginDate.Value) : "Never")
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <!-- Edit Profile & Role -->
+                                    <a asp-action="Edit" asp-route-id="@u.Id" class="btn btn-sm btn-fms-secondary" title="Edit permissions & profile">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+
+                                    <!-- Toggle Active / Deactivate -->
+                                    <button type="button" class="btn btn-sm @(u.IsActive ? "btn-outline-warning" : "btn-outline-success")"
+                                            data-bs-toggle="modal" data-bs-target="#statusModal-@u.Id"
+                                            title="@(u.IsActive ? "Deactivate user (revoke access)" : "Activate user (restore access)")">
+                                        <i class="bi @(u.IsActive ? "bi-person-slash" : "bi-person-check")"></i>
+                                    </button>
+
+                                    <!-- Remove From Team -->
+                                    @if (u.TeamId.HasValue)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-danger"
+                                                data-bs-toggle="modal" data-bs-target="#removeModal-@u.Id"
+                                                title="Remove employee from team">
+                                            <i class="bi bi-person-dash"></i>
+                                        </button>
+                                    }
+
+                                    <!-- Reset Password Modal Trigger -->
+                                    <button type="button" class="btn btn-sm btn-fms-secondary" data-bs-toggle="modal" data-bs-target="#resetModal-@u.Id" title="Reset password">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                </div>
+
+                                <!-- Toggle Status Modal -->
+                                <div class="modal fade text-start" id="statusModal-@u.Id" tabindex="-1">
+                                    <div class="modal-dialog modal-sm">
+                                        <div class="modal-content">
+                                            <form asp-action="ToggleStatus" method="post">
+                                                <input type="hidden" name="id" value="@u.Id" />
+                                                <div class="modal-header py-2">
+                                                    <h6 class="modal-title fw-bold">@(u.IsActive ? "Deactivate User" : "Activate User")</h6>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    @if (u.IsActive)
+                                                    {
+                                                        <p class="small text-danger mb-2">
+                                                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                                            Are you sure you want to deactivate <strong>@u.FullName</strong> (<code>@u.Username</code>)?
+                                                        </p>
+                                                        <p class="small text-muted mb-0">They will immediately be logged out and unable to sign in until reactivated.</p>
+                                                    }
+                                                    else
+                                                    {
+                                                        <p class="small mb-2">Restore login access for <strong>@u.FullName</strong> (<code>@u.Username</code>)?</p>
+                                                        <p class="small text-muted mb-0">They will be able to log in and access their assigned tickets again.</p>
+                                                    }
+                                                </div>
+                                                <div class="modal-footer py-2">
+                                                    <button type="button" class="btn btn-fms-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn @(u.IsActive ? "btn-warning" : "btn-success") btn-sm">
+                                                        @(u.IsActive ? "Deactivate" : "Activate")
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Remove From Team Modal -->
+                                @if (u.TeamId.HasValue)
+                                {
+                                    <div class="modal fade text-start" id="removeModal-@u.Id" tabindex="-1">
+                                        <div class="modal-dialog modal-sm">
+                                            <div class="modal-content">
+                                                <form asp-action="RemoveFromTeam" method="post">
+                                                    <input type="hidden" name="id" value="@u.Id" />
+                                                    <div class="modal-header py-2">
+                                                        <h6 class="modal-title fw-bold text-danger">Remove From Team</h6>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <p class="small mb-2">
+                                                            Remove <strong>@u.FullName</strong> from <strong>@(u.TeamName ?? "the team")</strong>?
+                                                        </p>
+                                                        <p class="small text-muted mb-0">
+                                                            The user will remain in the system, but will no longer be an employee in this team or see team-scoped tickets.
+                                                        </p>
+                                                    </div>
+                                                    <div class="modal-footer py-2">
+                                                        <button type="button" class="btn btn-fms-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                        <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                <!-- Reset Password Modal -->
+                                <div class="modal fade text-start" id="resetModal-@u.Id" tabindex="-1">
+                                    <div class="modal-dialog modal-sm">
+                                        <div class="modal-content">
+                                            <form asp-action="ResetPassword" method="post">
+                                                <input type="hidden" name="id" value="@u.Id" />
+                                                <div class="modal-header py-2">
+                                                    <h6 class="modal-title fw-bold">Reset Password</h6>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p class="small text-muted mb-2">Reset password for <strong>@u.FullName</strong> (<code>@u.Username</code>):</p>
+                                                    <div class="mb-2">
+                                                        <label class="form-label small">New Password</label>
+                                                        <input type="password" name="newPassword" class="form-control form-control-sm" required minlength="8" placeholder="Min 8 characters" />
+                                                    </div>
+                                                    <div class="form-check">
+                                                        <input type="checkbox" name="mustChange" value="true" class="form-check-input" id="force-@u.Id" checked />
+                                                        <label class="form-check-label small" for="force-@u.Id">Must change on login</label>
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer py-2">
+                                                    <button type="button" class="btn btn-fms-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                                                    <button type="submit" class="btn btn-fms-primary btn-sm">Reset</button>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>

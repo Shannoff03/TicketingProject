@@ -1,0 +1,126 @@
+@model ClientRequestTracker.Models.ViewModels.UserFormViewModel
+@{
+    ViewData["Title"] = Model.IsManagerMode ? $"Edit Team Member: {Model.FullName}" : $"Edit User: {Model.FullName}";
+}
+
+<div class="row">
+    <div class="col-md-8 col-lg-7">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+                <h1 class="page-title mb-1">@(Model.IsManagerMode ? "Edit Team Member" : "Edit User & Permissions")</h1>
+                <div class="text-muted small">Update profile details, access role permissions, or credentials for <strong>@Model.FullName</strong></div>
+            </div>
+            <a asp-action="Index" class="btn btn-fms-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back</a>
+        </div>
+
+        <div class="fms-card shadow-sm">
+            <div class="fms-card-body p-4">
+                <form asp-action="Edit" method="post" autocomplete="off">
+                    <input type="hidden" asp-for="Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label required">Full Name</label>
+                        <input asp-for="FullName" class="form-control" required autofocus />
+                        <span asp-validation-for="FullName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Username" class="form-label required">Username</label>
+                        <input asp-for="Username" class="form-control" required />
+                        <span asp-validation-for="Username" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Email" class="form-label required">Email Address</label>
+                        <input asp-for="Email" type="email" class="form-control" placeholder="jdoe@fms-tech.com" required />
+                        <span asp-validation-for="Email" class="text-danger small"></span>
+                        <div class="form-text small">Official corporate or organizational email address.</div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Role" class="form-label required">Role & Permissions</label>
+                            <select asp-for="Role" asp-items="Model.RoleOptions" class="form-select" required></select>
+                            <span asp-validation-for="Role" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Team / Department</label>
+                            @if (Model.IsManagerMode)
+                            {
+                                <input type="hidden" asp-for="TeamId" />
+                                <div class="form-control bg-light d-flex align-items-center gap-2">
+                                    <i class="bi bi-diagram-3 text-primary"></i>
+                                    <span class="fw-semibold text-dark">@(Model.TeamName ?? "Your Team")</span>
+                                </div>
+                                <div class="form-text small">Employee belongs to your team.</div>
+                            }
+                            else
+                            {
+                                <select asp-for="TeamId" asp-items="Model.TeamOptions" class="form-select"></select>
+                                <span asp-validation-for="TeamId" class="text-danger small"></span>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Reporting Manager Field -->
+                    <div class="mb-3">
+                        <label class="form-label">Reporting Manager</label>
+                        @if (Model.IsManagerMode)
+                        {
+                            <input type="hidden" asp-for="ManagerUserId" />
+                            <div class="form-control bg-light d-flex align-items-center gap-2">
+                                <i class="bi bi-person-badge text-primary"></i>
+                                <span class="fw-semibold text-dark">@(Model.ManagerName ?? "You (Current Manager)")</span>
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-auto">Supervisor</span>
+                            </div>
+                            <div class="form-text small">This employee reports to you.</div>
+                        }
+                        else
+                        {
+                            <select asp-for="ManagerUserId" asp-items="Model.ManagerOptions" class="form-select"></select>
+                            <span asp-validation-for="ManagerUserId" class="text-danger small"></span>
+                            <div class="form-text small">Reporting manager or supervisor (optional).</div>
+                        }
+                    </div>
+
+                    <!-- Role Permissions Explainer Card -->
+                    <div class="p-3 bg-light rounded-3 mb-3 border">
+                        <div class="fw-semibold small mb-2 text-dark"><i class="bi bi-shield-check me-1 text-primary"></i> Permission Summary:</div>
+                        <ul class="small text-muted mb-0 ps-3">
+                            <li><strong class="text-dark">Agent:</strong> Can work on tickets, update statuses, assign notes, and respond to clients.</li>
+                            <li><strong class="text-dark">Viewer:</strong> Read-only access to view tickets and department activity without edit rights.</li>
+                            @if (!Model.IsManagerMode)
+                            {
+                                <li><strong class="text-dark">Manager:</strong> Full team control, ticket reassignments, reports, and staff management.</li>
+                                <li><strong class="text-dark">Admin:</strong> Full system administration, database controls, user and team setup.</li>
+                            }
+                        </ul>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label">New Password (Leave blank to keep existing password)</label>
+                        <input asp-for="Password" type="password" class="form-control" minlength="8" placeholder="••••••••" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="form-check">
+                            <input asp-for="IsActive" class="form-check-input" />
+                            <label asp-for="IsActive" class="form-check-label small text-muted">
+                                Account is Active (Uncheck to revoke login access immediately)
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a asp-action="Index" class="btn btn-fms-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-fms-primary">
+                            <i class="bi bi-check2"></i> Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

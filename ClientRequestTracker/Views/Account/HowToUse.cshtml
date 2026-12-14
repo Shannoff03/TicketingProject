@@ -1,0 +1,457 @@
+@model ClientRequestTracker.Models.AppUser
+@{
+    var isAdmin = ViewBag.IsAdmin == true;
+    var userRole = (string)(ViewBag.UserRole ?? Model.Role);
+    var targetRole = (string)(ViewBag.TargetRole ?? userRole);
+    ViewData["Title"] = "How to Use FMS Tech Ticket Tracker";
+}
+
+<div class="mb-4">
+    <!-- Page header: same plain style as every other page (light background, dark title). -->
+    <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="page-title mb-0">How to Use FMS Tech Ticket Tracker</h1>
+                <span class="badge-role role-@(userRole.ToLowerInvariant())">@userRole</span>
+            </div>
+            <p class="text-muted mb-0 mt-1">Welcome, <strong>@Model.FullName</strong>. This guide covers what your role can do.</p>
+        </div>
+        <a asp-action="Profile" class="btn btn-fms-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Back to My Profile
+        </a>
+    </div>
+
+    @if (isAdmin)
+    {
+        <!-- Administrator Interactive Role Switcher Tabs -->
+        <div class="fms-card mb-4 p-2">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 border-bottom">
+                <div class="small fw-bold text-muted">
+                    <i class="bi bi-sliders me-1 text-primary"></i> System Admin Role Switcher (Preview what each role sees):
+                </div>
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                    Admin Preview Mode
+                </span>
+            </div>
+            <ul class="nav nav-pills p-2 gap-2" id="roleGuideTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active px-3 py-2 fw-semibold" id="tab-admin" data-bs-toggle="pill" data-bs-target="#guide-admin" type="button" role="tab">
+                        <i class="bi bi-shield-lock-fill me-1 text-danger"></i> System Administrator (You)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-3 py-2 fw-semibold" id="tab-manager" data-bs-toggle="pill" data-bs-target="#guide-manager" type="button" role="tab">
+                        <i class="bi bi-briefcase-fill me-1 text-primary"></i> Operations Manager Guide
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-3 py-2 fw-semibold" id="tab-agent" data-bs-toggle="pill" data-bs-target="#guide-agent" type="button" role="tab">
+                        <i class="bi bi-headset me-1 text-success"></i> Support Agent Guide
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-3 py-2 fw-semibold" id="tab-viewer" data-bs-toggle="pill" data-bs-target="#guide-viewer" type="button" role="tab">
+                        <i class="bi bi-eye-fill me-1 text-secondary"></i> Executive Viewer Guide
+                    </button>
+                </li>
+            </ul>
+        </div>
+    }
+
+    <!-- Tab Contents Container -->
+    <div class="tab-content" id="roleGuideContent">
+        <!-- ========================================== -->
+        <!-- 1. SYSTEM ADMINISTRATOR GUIDE -->
+        <!-- ========================================== -->
+        @* Only the guides this role may use are rendered, so nobody sees buttons for pages they cannot open. Admins see all four. *@
+        @if (isAdmin || userRole == Roles.Admin)
+        {
+        <div class="tab-pane fade @(userRole == Roles.Admin ? "show active" : "")" id="guide-admin" role="tabpanel">
+            <div class="row g-4 mb-4">
+                <div class="col-12">
+                    <div class="alert alert-danger-subtle border border-danger-subtle d-flex align-items-center gap-3 p-3 rounded-3 mb-0">
+                        <i class="bi bi-shield-check fs-2 text-danger"></i>
+                        <div>
+                            <strong class="text-danger d-block">System Administrator Authority</strong>
+                            <span class="small text-muted">You have unrestricted access to all departments, user accounts, security roles, and system settings.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 1: User & Permission Management -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-danger fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">1</span>
+                            <h5 class="fw-bold mb-0 text-dark">Staff Governance</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Navigate to <strong>Users &rarr; All Users Roster</strong> to oversee accounts across the entire organization.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-check2 text-success me-1"></i> Key Actions:</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>Register Users:</strong> Add new Admins, Managers, Agents, or Viewers.</li>
+                                <li><strong>Edit Permissions:</strong> Change role levels or reassign reporting managers.</li>
+                                <li><strong>Reset Password:</strong> Issue immediate temporary credentials.</li>
+                                <li><strong>Deactivate:</strong> Instantly revoke access when an employee leaves.</li>
+                            </ul>
+                        </div>
+                        <a asp-controller="Users" asp-action="Index" class="btn btn-sm btn-outline-danger w-100">
+                            <i class="bi bi-people-fill me-1"></i> Open All Users Roster
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Step 2: Department & Queue Management -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-primary fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">2</span>
+                            <h5 class="fw-bold mb-0 text-dark">Teams & Departments</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Navigate to <strong>Users &rarr; Teams & Departments</strong> to organize operational support queues.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-check2 text-success me-1"></i> Key Actions:</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>View Team Users:</strong> Click <strong>View Users</strong> on any team to filter the roster to that department.</li>
+                                <li><strong>Reporting Lines:</strong> Open <strong>Managers & Reporting Lines</strong> to see all direct reports under each manager with quick modal previews.</li>
+                                <li><strong>Quick Eye Preview:</strong> Instant modal to check assigned team members.</li>
+                                <li><strong>Create / Edit Teams:</strong> Add new departments or update active statuses.</li>
+                            </ul>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a asp-controller="Teams" asp-action="Index" class="btn btn-sm btn-outline-primary flex-fill">
+                                <i class="bi bi-diagram-3-fill me-1"></i> Teams
+                            </a>
+                            <a asp-controller="Users" asp-action="Managers" class="btn btn-sm btn-outline-primary flex-fill">
+                                <i class="bi bi-person-lines-fill me-1"></i> Managers
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Global Requests & Ticket Archiving -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-success fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">3</span>
+                            <h5 class="fw-bold mb-0 text-dark">Ticket Governance</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Manage all customer tickets, onboarding requests, and permanent record archiving.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-check2 text-success me-1"></i> Key Actions:</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>Access Requests:</strong> Review self-registration requests from new hires.</li>
+                                <li><strong>Archive & Restore:</strong> Archive closed tickets or restore records.</li>
+                                <li><strong>Export Excel:</strong> Download full database dumps in formatted Excel.</li>
+                            </ul>
+                        </div>
+                        <a asp-controller="Users" asp-action="Requests" class="btn btn-sm btn-outline-success w-100">
+                            <i class="bi bi-inbox-fill me-1"></i> Review Access Requests
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        }
+
+        <!-- ========================================== -->
+        <!-- 2. OPERATIONS MANAGER GUIDE -->
+        <!-- ========================================== -->
+        @* See the note above the admin guide. *@
+        @if (isAdmin || userRole == Roles.Manager)
+        {
+        <div class="tab-pane fade @(userRole == Roles.Manager ? "show active" : "")" id="guide-manager" role="tabpanel">
+            <div class="row g-4 mb-4">
+                <div class="col-12">
+                    <div class="alert alert-primary-subtle border border-primary-subtle d-flex align-items-center gap-3 p-3 rounded-3 mb-0">
+                        <i class="bi bi-briefcase fs-2 text-primary"></i>
+                        <div>
+                            <strong class="text-primary d-block">Operations Manager Daily Focus</strong>
+                            <span class="small text-muted">You oversee department performance, balance engineer workloads, resolve SLA escalations, and manage your team.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 1: Manage Department Staff -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-primary fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">1</span>
+                            <h5 class="fw-bold mb-0 text-dark">Supervise Team Staff</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Click <strong>Users &rarr; Team & Assigned Staff</strong> to manage all staff in your department.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-check2 text-success me-1"></i> What You Can Do:</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>Add Team Member:</strong> Click <strong>Register / Add Team User</strong> to onboard a new engineer.</li>
+                                <li><strong>Direct Reports:</strong> Check <strong>Managers & Reporting Lines</strong> to view all engineers reporting directly to you.</li>
+                                <li><strong>Access Requests:</strong> Check <strong>Access Requests</strong> to approve new applicants.</li>
+                                <li><strong>Reset Password:</strong> Help an employee who forgot their login credentials.</li>
+                                <li><strong>Team Filtering:</strong> Filter your staff by Role, Status, or Ticket load.</li>
+                            </ul>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <a asp-controller="Users" asp-action="Index" class="btn btn-sm btn-fms-primary flex-fill">
+                                <i class="bi bi-people-fill me-1"></i> Team Staff
+                            </a>
+                            <a asp-controller="Users" asp-action="Managers" class="btn btn-sm btn-outline-primary flex-fill">
+                                <i class="bi bi-person-lines-fill me-1"></i> My Reports
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Queue Oversight & Ticket Reassignment -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-warning text-dark fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">2</span>
+                            <h5 class="fw-bold mb-0 text-dark">Ticket Triage & Assign</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Click <strong>Tickets</strong> in the top bar to inspect tickets across the entire organization.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-check2 text-success me-1"></i> What You Can Do:</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>Assign to Engineer:</strong> Open any ticket and click <strong>Edit Ticket</strong> or Quick Assign.</li>
+                                <li><strong>SLA Overdue:</strong> Click <strong>SLA Breaches</strong> in the sub-navbar to address urgent tickets.</li>
+                                <li><strong>Set Priority:</strong> Escalate tickets to <strong>High</strong> or <strong>Critical</strong> if urgent.</li>
+                            </ul>
+                        </div>
+                        <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="overdue" class="btn btn-sm btn-outline-danger w-100">
+                            <i class="bi bi-exclamation-triangle me-1"></i> Check SLA Breaches
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Step 3: Internal Notes & Reports -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-success fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">3</span>
+                            <h5 class="fw-bold mb-0 text-dark">Notes & Reports</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Communicate with engineers privately and export real-time business reports.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-check2 text-success me-1"></i> What You Can Do:</div>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li><strong>Private Staff Notes:</strong> When adding comments, check <strong>Internal note (Staff only)</strong> to hide from client reports.</li>
+                                <li><strong>Export to Excel:</strong> Click <strong>Export All</strong> in the top sub-bar for Excel spreadsheets.</li>
+                                <li><strong>Teams View:</strong> Click <strong>Teams & Departments</strong> to view team queues.</li>
+                            </ul>
+                        </div>
+                        <a asp-controller="ClientRequests" asp-action="ExportToExcel" class="btn btn-sm btn-outline-success w-100">
+                            <i class="bi bi-file-earmark-excel me-1"></i> Export Excel Report
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        }
+
+        <!-- ========================================== -->
+        <!-- 3. SUPPORT AGENT / EMPLOYEE GUIDE -->
+        <!-- ========================================== -->
+        @* See the note above the admin guide. *@
+        @if (isAdmin || userRole == Roles.Agent)
+        {
+        <div class="tab-pane fade @(userRole == Roles.Agent ? "show active" : "")" id="guide-agent" role="tabpanel">
+            <div class="row g-4 mb-4">
+                <div class="col-12">
+                    <div class="alert alert-success-subtle border border-success-subtle d-flex align-items-center gap-3 p-3 rounded-3 mb-0">
+                        <i class="bi bi-headset fs-2 text-success"></i>
+                        <div>
+                            <strong class="text-success d-block">Support Agent Workflow (Simple & Focused)</strong>
+                            <span class="small text-muted">You only see tickets assigned to you or created by you. Complete your work in 3 simple steps below.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 1: Open My Queue -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-primary fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">1</span>
+                            <h5 class="fw-bold mb-0 text-dark">Find Your Work</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Click <strong>My Queue</strong> in the top sub-bar (or from the Home page) to see your assigned tickets.</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 text-center">
+                            <i class="bi bi-person-check fs-1 text-primary d-block mb-1"></i>
+                            <strong class="small text-dark">Your Assigned Tasks</strong>
+                            <p class="small text-muted mb-0" style="font-size: 0.75rem;">Other agents' tickets are hidden so your queue stays clean and distraction-free.</p>
+                        </div>
+                        <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="mine" class="btn btn-sm btn-fms-primary w-100">
+                            <i class="bi bi-person-check me-1"></i> Open My Queue
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Step 2: Update Status & Work -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-warning text-dark fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">2</span>
+                            <h5 class="fw-bold mb-0 text-dark">Update Ticket Status</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Open any ticket to change its status and communicate progress:</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge bg-warning text-dark">In Progress</span>
+                                <span class="text-muted">Set when you begin working.</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="badge bg-info text-dark">Waiting for Client</span>
+                                <span class="text-muted">When waiting on answers.</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="badge bg-success">Completed</span>
+                                <span class="text-muted">Once fully resolved & tested.</span>
+                            </div>
+                        </div>
+                        <div class="text-center small text-muted">
+                            <i class="bi bi-info-circle me-1"></i> Always keep the status updated so management knows progress.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Comments & Attachments -->
+                <div class="col-md-4">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-success fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">3</span>
+                            <h5 class="fw-bold mb-0 text-dark">Notes & Attachments</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Document your solutions and diagnostic evidence directly on the ticket:</p>
+                        <div class="p-3 bg-light rounded-3 mb-3 small">
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-chat-text text-primary me-1"></i> Post Comments:</div>
+                            <p class="text-muted mb-2" style="font-size: 0.8rem;">Write clear updates on what you diagnosed or fixed.</p>
+                            <div class="fw-semibold text-dark mb-1"><i class="bi bi-paperclip text-success me-1"></i> Upload Files:</div>
+                            <p class="text-muted mb-0" style="font-size: 0.8rem;">Attach logs, screenshots, or documents (PNG, JPG, PDF, TXT, LOG, ZIP).</p>
+                        </div>
+                        <a asp-controller="ClientRequests" asp-action="Create" class="btn btn-sm btn-outline-primary w-100">
+                            <i class="bi bi-plus-lg me-1"></i> Create a New Ticket
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        }
+
+        <!-- ========================================== -->
+        <!-- 4. EXECUTIVE VIEWER GUIDE -->
+        <!-- ========================================== -->
+        @* See the note above the admin guide. *@
+        @if (isAdmin || userRole == Roles.Viewer)
+        {
+        <div class="tab-pane fade @(userRole == Roles.Viewer ? "show active" : "")" id="guide-viewer" role="tabpanel">
+            <div class="row g-4 mb-4">
+                <div class="col-12">
+                    <div class="alert alert-secondary border d-flex align-items-center gap-3 p-3 rounded-3 mb-0">
+                        <i class="bi bi-eye fs-2 text-secondary"></i>
+                        <div>
+                            <strong class="text-dark d-block">Executive Viewer Read-Only Guide</strong>
+                            <span class="small text-muted">You have read-only visibility into operational metrics, dashboards, and ticket progress records.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-primary fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">1</span>
+                            <h5 class="fw-bold mb-0 text-dark">Operational Dashboard KPIs</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Click <strong>Dashboard</strong> in the top navigation to view organizational performance:</p>
+                        <ul class="small text-muted mb-4 ps-3">
+                            <li class="mb-2"><strong>Volume Counters:</strong> Active tickets, completed resolutions, and pending queue size.</li>
+                            <li class="mb-2"><strong>SLA Health:</strong> Monitor overdue vs. on-time resolution percentages.</li>
+                            <li class="mb-2"><strong>Priority Breakdowns:</strong> Identify high-urgency technical issues.</li>
+                        </ul>
+                        <a asp-controller="Dashboard" asp-action="Index" class="btn btn-sm btn-fms-primary">
+                            <i class="bi bi-speedometer2 me-1"></i> Open Dashboard
+                        </a>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <div class="fms-card h-100 p-4">
+                        <div class="d-flex align-items-center gap-2 mb-3">
+                            <span class="badge bg-secondary fs-6 rounded-circle d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">2</span>
+                            <h5 class="fw-bold mb-0 text-dark">Ticket Inspection</h5>
+                        </div>
+                        <p class="small text-muted mb-3">Click <strong>Tickets</strong> to read and track any client request in the system:</p>
+                        <ul class="small text-muted mb-4 ps-3">
+                            <li class="mb-2"><strong>Safe Auditing:</strong> Read-only access ensures you can review progress without accidentally altering data.</li>
+                            <li class="mb-2"><strong>Discussion History:</strong> Read public resolution updates and view attached documents.</li>
+                            <li class="mb-2"><strong>Search & Filter:</strong> Find tickets by client name, reference ID, or date.</li>
+                        </ul>
+                        <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-sm btn-fms-secondary">
+                            <i class="bi bi-ticket-perforated me-1"></i> Inspect Tickets
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        }
+    </div>
+
+    <!-- Quick Visual FAQ / Non-Technical Troubleshooting Card -->
+    <div class="fms-card p-4">
+        <h5 class="fw-bold text-dark mb-3">
+            <i class="bi bi-question-circle-fill text-primary me-2"></i> Frequently Asked Questions (Quick Answers)
+        </h5>
+
+        <div class="accordion accordion-flush" id="faqAccordion">
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#faq1">
+                        <i class="bi bi-lock me-2 text-warning"></i> How do I change my password?
+                    </button>
+                </h2>
+                <div id="faq1" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body small text-muted">
+                        Click on your avatar in the top-right corner, select <strong>Change Password</strong>, enter your current password, and choose a new password of at least 8 characters.
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#faq2">
+                        <i class="bi bi-chat-quote me-2 text-primary"></i> Can the client see my comments on a ticket?
+                    </button>
+                </h2>
+                <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body small text-muted">
+                        Regular comments appear on client-facing reports. If you check <strong>Internal note (Staff only)</strong>, the note is marked with an orange badge and is strictly hidden from clients.
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#faq3">
+                        <i class="bi bi-paperclip me-2 text-success"></i> What file types can I upload as attachments?
+                    </button>
+                </h2>
+                <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body small text-muted">
+                        You can upload PNG, JPG, JPEG, PDF, TXT, LOG, and ZIP files up to 15 MB per file.
+                    </div>
+                </div>
+            </div>
+
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed py-3 fw-semibold small" type="button" data-bs-toggle="collapse" data-bs-target="#faq4">
+                        <i class="bi bi-clock-history me-2 text-danger"></i> What does "SLA Overdue" mean?
+                    </button>
+                </h2>
+                <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                    <div class="accordion-body small text-muted">
+                        Each ticket has a Target Completion Date based on its priority. If the ticket remains open past this date, it is marked as an SLA breach so managers can expedite its resolution.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

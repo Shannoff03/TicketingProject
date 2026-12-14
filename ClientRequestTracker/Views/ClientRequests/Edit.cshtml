@@ -1,0 +1,126 @@
+@model ClientRequestTracker.Models.ViewModels.TicketFormViewModel
+@{
+    ViewData["Title"] = $"Edit {Model.RequestCode ?? $"#{Model.Id}"}";
+}
+
+<div class="row">
+    <div class="col-lg-9 col-xl-8">
+        
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+                <h1 class="page-title mb-1">Edit Request: @(Model.RequestCode ?? $"#{Model.Id}")</h1>
+                <div class="text-muted small">Update request parameters, status, or details</div>
+            </div>
+            <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-fms-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Back to Details
+            </a>
+        </div>
+
+        <div class="fms-card shadow-sm">
+            <div class="fms-card-body p-4">
+                
+                <form asp-action="Edit" method="post">
+                    <input type="hidden" asp-for="Id" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger small mb-3"></div>
+
+                    <div class="row g-3 mb-3">
+                        <!-- Client Name -->
+                        <div class="col-md-6">
+                            <label asp-for="ClientName" class="form-label required">Client Name</label>
+                            <input asp-for="ClientName" class="form-control" required />
+                            <span asp-validation-for="ClientName" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Title -->
+                        <div class="col-md-6">
+                            <label asp-for="Title" class="form-label required">Request Subject</label>
+                            <input asp-for="Title" class="form-control" required />
+                            <span asp-validation-for="Title" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Request Type -->
+                        <div class="col-md-4">
+                            <label asp-for="RequestType" class="form-label required">Request Type</label>
+                            <select asp-for="RequestType" class="form-select" required>
+                                @foreach (var type in TicketTypes.All)
+                                {
+                                    <option value="@type" selected="@(Model.RequestType == type)">@type</option>
+                                }
+                            </select>
+                            <span asp-validation-for="RequestType" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Priority -->
+                        <div class="col-md-4">
+                            <label asp-for="Priority" class="form-label required">Priority</label>
+                            <select asp-for="Priority" class="form-select" required>
+                                @foreach (var p in TicketPriority.All)
+                                {
+                                    <option value="@p" selected="@(Model.Priority == p)">@p</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Priority" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="col-md-4">
+                            <label asp-for="Status" class="form-label required">Status</label>
+                            <select asp-for="Status" class="form-select" required>
+                                @foreach (var s in TicketStatus.All)
+                                {
+                                    <option value="@s" selected="@(Model.Status == s)">@s</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Status" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Target Date -->
+                        <div class="col-md-4">
+                            <label asp-for="TargetDate" class="form-label">Client Target Date</label>
+                            <input asp-for="TargetDate" type="date" class="form-control" />
+                            <span asp-validation-for="TargetDate" class="text-danger small"></span>
+                        </div>
+
+                        @if (Model.CanAssign)
+                        {
+                            <!-- Assignee -->
+                            <div class="col-md-4">
+                                <label asp-for="AssignedToUserId" class="form-label">Assignee</label>
+                                <select asp-for="AssignedToUserId" asp-items="Model.AssigneeOptions" class="form-select"></select>
+                            </div>
+
+                            <!-- Team -->
+                            <div class="col-md-4">
+                                <label asp-for="TeamId" class="form-label">Team</label>
+                                <select asp-for="TeamId" asp-items="Model.TeamOptions" class="form-select"></select>
+                            </div>
+                        }
+
+                        <!-- Description -->
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label required">Description</label>
+                            <textarea asp-for="Description" class="form-control" rows="5" required></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+
+                        <!-- Remarks -->
+                        <div class="col-12">
+                            <label asp-for="Remarks" class="form-label">Internal Remarks</label>
+                            <textarea asp-for="Remarks" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="d-flex align-items-center justify-content-end gap-2 pt-3 border-top">
+                        <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-fms-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-fms-primary px-4">
+                            <i class="bi bi-check2"></i> Save Changes
+                        </button>
+                    </div>
+
+                </form>
+
+            </div>
+        </div>
+
+    </div>
+</div>

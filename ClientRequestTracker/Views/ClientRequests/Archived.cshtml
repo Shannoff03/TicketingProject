@@ -1,0 +1,143 @@
+@model ClientRequestTracker.Models.ViewModels.TicketListViewModel
+@{
+    ViewData["Title"] = "Archived Requests";
+    var q = Model.Query;
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="page-title mb-0">Archived Requests</h1>
+    </div>
+
+    <a asp-action="Index" class="btn btn-fms-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Active Requests
+    </a>
+</div>
+
+<div class="fms-card mb-4">
+    <div class="p-3">
+        <form asp-action="Archived" method="get">
+            <div class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small">Search Archive</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" name="search" value="@q.Search" class="form-control" placeholder="Code, client, subject..." />
+                    </div>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">Request Type</label>
+                    <select name="requestType" class="form-select form-select-sm">
+                        <option value="">All Types</option>
+                        @foreach (var t in TicketTypes.All)
+                        {
+                            <option value="@t" selected="@(q.RequestType == t)">@t</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">Priority</label>
+                    <select name="priority" class="form-select form-select-sm">
+                        <option value="">All Priorities</option>
+                        @foreach (var p in TicketPriority.All)
+                        {
+                            <option value="@p" selected="@(q.Priority == p)">@p</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-fms-primary btn-sm w-100 justify-content-center">Filter</button>
+                    @if (!string.IsNullOrEmpty(q.Search) || !string.IsNullOrEmpty(q.RequestType) || !string.IsNullOrEmpty(q.Priority))
+                    {
+                        <a asp-action="Archived" class="btn btn-fms-secondary btn-sm"><i class="bi bi-x-lg"></i></a>
+                    }
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="fms-card">
+    @if (Model.Result.Items.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Client</th>
+                        <th>Subject</th>
+                        <th>Type</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Created</th>
+                        <th>Closed</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Result.Items)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-action="Details" asp-route-id="@item.Id" class="fw-bold text-primary">
+                                    @(item.RequestCode ?? $"#{item.Id}")
+                                </a>
+                            </td>
+                            <td><span class="fw-semibold">@item.ClientName</span></td>
+                            <td>
+                                <div class="fw-semibold text-truncate" style="max-width: 280px;">@item.Title</div>
+                            </td>
+                            <td><span class="badge bg-light text-secondary border">@item.RequestType</span></td>
+                            <td><span class="badge-prio @TicketPriority.CssClass(item.Priority)">@item.Priority</span></td>
+                            <td><span class="badge-status @TicketStatus.CssClass(item.Status)">@item.Status</span></td>
+                            <td class="tabular-nums small text-muted">@item.RequestDate.ToString("dd-MMM-yyyy")</td>
+                            <td class="tabular-nums small text-muted">@(item.CompletionDate?.ToString("dd-MMM-yyyy") ?? "-")</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-fms-secondary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                    @if (CurrentUser.CanManage)
+                                    {
+                                        <form asp-action="Restore" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Restore ticket @item.RequestCode to active list?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                                <i class="bi bi-arrow-counterclockwise me-1"></i> Restore
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (Model.Result.TotalPages > 1)
+        {
+            <div class="p-3 border-top d-flex justify-content-between align-items-center">
+                <div class="small text-muted">Page @Model.Result.Page of @Model.Result.TotalPages</div>
+                <ul class="pagination pagination-sm m-0">
+                    <li class="page-item @(Model.Result.Page <= 1 ? "disabled" : "")">
+                        <a class="page-link" asp-action="Archived" asp-all-route-data="@q.ToRouteValues(page: Model.Result.Page - 1)">Previous</a>
+                    </li>
+                    <li class="page-item @(Model.Result.Page >= Model.Result.TotalPages ? "disabled" : "")">
+                        <a class="page-link" asp-action="Archived" asp-all-route-data="@q.ToRouteValues(page: Model.Result.Page + 1)">Next</a>
+                    </li>
+                </ul>
+            </div>
+        }
+    }
+    else
+    {
+        <div class="p-5 text-center text-muted">
+            <i class="bi bi-archive fs-1 d-block mb-2"></i>
+            <h5>No archived tickets</h5>
+            <p class="small">No records found matching your query.</p>
+        </div>
+    }
+</div>

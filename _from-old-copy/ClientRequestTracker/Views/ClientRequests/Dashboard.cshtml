@@ -1,0 +1,93 @@
+﻿@{
+    ViewData["Title"] = "Dashboard";
+}
+
+<div class="d-flex align-items-center mb-4 center-page-heading">
+    <div>
+        <h2 class="page-title">Dashboard</h2>
+    </div>
+</div>
+
+<div class="row">
+
+    <div class="col-lg-3 col-md-6 mb-3">
+        <a asp-action="Index" class="text-decoration-none">
+            <div class="card stat-card">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Total Requests</div>
+                        <div class="stat-value">@ViewBag.TotalRequests</div>
+                    </div>
+                    <div class="stat-icon bg-primary text-white">
+                        T
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-lg-3 col-md-6 mb-3">
+        <a asp-action="Index" asp-route-status="Open" class="text-decoration-none">
+            <div class="card stat-card">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Open</div>
+                        <div class="stat-value">@ViewBag.OpenRequests</div>
+                    </div>
+                    <div class="stat-icon bg-secondary text-white">
+                        O
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-lg-3 col-md-6 mb-3">
+        <a asp-action="Index" asp-route-status="In Progress" class="text-decoration-none">
+            <div class="card stat-card">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">In Progress</div>
+                        <div class="stat-value">@ViewBag.InProgressRequests</div>
+                    </div>
+                    <div class="stat-icon bg-info text-white">
+                        P
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-lg-3 col-md-6 mb-3">
+        <a asp-action="Index" asp-route-status="Completed" class="text-decoration-none">
+            <div class="card stat-card">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Completed</div>
+                        <div class="stat-value">@ViewBag.CompletedRequests</div>
+                    </div>
+                    <div class="stat-icon bg-success text-white">
+                        C
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+    <div class="col-lg-3 col-md-6 mb-3">
+        <a asp-action="Index" asp-route-priority="Critical" class="text-decoration-none">
+            <div class="card stat-card">
+                <div class="card-body d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="stat-label">Critical</div>
+                        <div class="stat-value">@ViewBag.CriticalRequests</div>
+                    </div>
+                    <div class="stat-icon bg-danger text-white">
+                        !
+                    </div>
+                </div>
+            </div>
+        </a>
+    </div>
+
+</div>

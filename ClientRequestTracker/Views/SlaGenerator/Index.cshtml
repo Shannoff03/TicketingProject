@@ -1,0 +1,82 @@
+@using ClientRequestTracker.Services
+@{
+    ViewData["Title"] = "SLA Document";
+    var authorName = User.FindFirst(AppClaims.FullName)?.Value ?? "";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/sla-generator.css" asp-append-version="true" />
+}
+
+@* The form fills the Word template in the browser and downloads the .docx.
+   FMS Tech people, the shared team details and saved clients are stored in the database through the
+   JSON actions of SlaGeneratorController (data-api-*). The current draft also stays in this browser's localStorage.
+   data-author pre-fills "Prepared by" with the signed-in user's name when that field is empty. *@
+<div id="sla-app" class="sla-app" data-template-url="@Url.Action("Template", "SlaGenerator", new { v = ViewData["TemplateVersion"] })" data-author="@authorName"
+     data-api-data="@Url.Action("Data", "SlaGenerator")" data-api-save-team="@Url.Action("SaveTeam", "SlaGenerator")"
+     data-api-delete-member="@Url.Action("DeleteMember", "SlaGenerator")" data-api-client="@Url.Action("Client", "SlaGenerator")"
+     data-api-save-client="@Url.Action("SaveClient", "SlaGenerator")" data-api-delete-client="@Url.Action("DeleteClient", "SlaGenerator")">
+    @Html.AntiForgeryToken()
+    <div class="sla-wrap">
+        <div class="sla-top">
+            <div class="grow">
+                <h1>SLA Document</h1>
+            </div>
+            <button type="button" class="sbtn" id="btnTeam">FMS Tech team details</button>
+        </div>
+
+        @* Client bar: saved clients (database) on the first row, .json files and delete on the second. *@
+        <div class="client-bar" role="group" aria-label="Saved clients">
+            <div class="client-bar-main">
+                <label for="clientPick" class="client-bar-label">Client</label>
+                <select id="clientPick"><option value="">Loading saved clients…</option></select>
+                <button type="button" class="sbtn primary" id="btnSave" title="Save this client's answers for everyone with SLA access">Save client</button>
+                <button type="button" class="sbtn" id="btnNew" title="Clear client fields, keep FMS Tech team details">Start new client</button>
+            </div>
+            <div class="client-bar-files">
+                <span class="client-bar-label">File</span>
+                <button type="button" class="sbtn sm" id="btnLoad" title="Open a client saved earlier as a .json file">
+                    <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 10.5v3h11v-3" /></svg>Open .json file
+                </button>
+                <button type="button" class="sbtn sm" id="btnExport" title="Download this client's answers as a .json file">
+                    <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 2.5V11M4.5 7.5 8 11l3.5-3.5M2.5 10.5v3h11v-3" /></svg>Download .json
+                </button>
+                <button type="button" class="sbtn sm danger" id="btnDeleteClient" hidden>Delete saved client</button>
+                <input type="file" id="fileIn" accept=".json" hidden>
+            </div>
+        </div>
+
+        <ol class="sla-steps" id="steps" aria-label="Steps"></ol>
+
+        <div class="sla-main">
+            <div class="sla-panel" id="panel"></div>
+            <aside class="paper-col" aria-label="Document preview">
+                <div class="paper-head">
+                    <b>Document preview</b>
+                    <small id="paperState" aria-live="polite"></small>
+                    <label class="edit-toggle" title="Change the contract wording for this client">
+                        <span class="switch"><input type="checkbox" id="editWording"><span></span></span> Edit wording
+                    </label>
+                    <button type="button" class="sbtn link" id="btnPaperSize">Larger view</button>
+                </div>
+                @* The real document, filled the same way as the download. See renderPreview in sla-generator.js. *@
+                <div class="paper" id="paper"><p class="paper-msg">Loading the document…</p></div>
+            </aside>
+        </div>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+    <aside class="drawer" id="drawer" aria-label="FMS Tech team details" aria-hidden="true">
+        <header><h2>FMS Tech team details</h2><button type="button" class="sbtn" id="btnCloseTeam">Done</button></header>
+        <div class="body" id="teamBody"><p>Pick a saved person for each role, or type new details. They are saved for everyone when you click Done, and reused for every client.</p></div>
+    </aside>
+    <div id="status" class="sla-status" role="status" aria-live="polite"></div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/jszip/jszip.min.js"></script>
+    @* docx-preview 0.4.1 (Apache-2.0), draws the filled .docx in the preview. Needs JSZip loaded first. *@
+    <script src="~/lib/docx-preview/docx-preview.min.js"></script>
+    <script src="~/js/sla-fill.js" asp-append-version="true"></script>
+    <script src="~/js/sla-generator.js" asp-append-version="true"></script>
+}

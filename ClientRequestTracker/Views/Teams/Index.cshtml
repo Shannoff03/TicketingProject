@@ -1,0 +1,298 @@
+@model IReadOnlyList<ClientRequestTracker.Models.Team>
+@{
+    var isAdmin = ViewBag.IsAdmin == true;
+    var userTeamId = ViewBag.UserTeamId as int?;
+    var teamUsersMap = ViewBag.TeamUsersMap as Dictionary<int, IReadOnlyList<ClientRequestTracker.Models.AppUser>> ?? new();
+    ViewData["Title"] = "Teams & Departments";
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+            <h1 class="page-title mb-0">Teams & Departments</h1>
+            @if (isAdmin)
+            {
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                    <i class="bi bi-shield-lock me-1"></i>System Admin Mode
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">
+                    <i class="bi bi-people me-1"></i>Team Manager Mode
+                </span>
+            }
+        </div>
+        <div class="text-muted small">
+            @if (isAdmin)
+            {
+                <span>Organize staff into operational support queues, manage department assignments, and review team rosters.</span>
+            }
+            else
+            {
+                <span>View operational support departments and easily access all users assigned under each team queue.</span>
+            }
+        </div>
+    </div>
+
+    @if (isAdmin)
+    {
+        <a asp-action="Create" class="btn btn-fms-primary btn-sm">
+            <i class="bi bi-plus-lg me-1"></i> Add Team
+        </a>
+    }
+</div>
+
+<!-- Fast View Switcher Tabs -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 p-2 bg-light rounded-3 border">
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="Users" asp-action="Index" class="btn btn-sm btn-outline-secondary px-3">
+            <i class="bi bi-people me-1"></i> All Users Roster
+        </a>
+        <a asp-controller="Users" asp-action="Managers" class="btn btn-sm btn-outline-secondary px-3">
+            <i class="bi bi-person-badge me-1"></i> By Reporting Manager
+        </a>
+        <a asp-action="Index" class="btn btn-sm btn-fms-primary px-3 shadow-sm">
+            <i class="bi bi-diagram-3 me-1"></i> By Department / Team
+        </a>
+    </div>
+    <div class="small text-muted pe-2">
+        Total Departments: <strong class="text-dark">@Model.Count</strong>
+    </div>
+</div>
+
+<div class="fms-card">
+    @if (Model.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr>
+                        <th>Team Name</th>
+                        <th>Description</th>
+                        <th class="text-center">Members</th>
+                        <th class="text-center">Active Requests</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model)
+                    {
+                        var isMyTeam = userTeamId.HasValue && userTeamId.Value == t.Id;
+                        teamUsersMap.TryGetValue(t.Id, out var members);
+                        var memberList = members ?? (IReadOnlyList<ClientRequestTracker.Models.AppUser>)Array.Empty<ClientRequestTracker.Models.AppUser>();
+
+                        <tr class="@(isMyTeam ? "table-primary-subtle" : "")">
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="fw-bold text-dark">@t.Name</div>
+                                    @if (isMyTeam)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.7rem;">
+                                            <i class="bi bi-star-fill me-1"></i>My Department
+                                        </span>
+                                    }
+                                </div>
+                            </td>
+                            <td>
+                                <div class="text-muted small text-truncate" style="max-width: 320px;">
+                                    @(string.IsNullOrEmpty(t.Description) ? "No description" : t.Description)
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                @if (memberList.Count > 0)
+                                {
+                                    <div class="d-inline-flex align-items-center gap-1">
+                                        <div class="d-inline-flex align-items-center me-1">
+                                            @foreach (var u in memberList.Take(3))
+                                            {
+                                                <span class="user-avatar-circle" style="width: 24px; height: 24px; font-size: 0.65rem; background: @Text.AvatarColor(u.FullName); margin-right: -6px; border: 2px solid #fff;" title="@u.FullName (@u.Role)">
+                                                    @Text.Initials(u.FullName)
+                                                </span>
+                                            }
+                                        </div>
+                                        <a asp-controller="Users" asp-action="Index" asp-route-teamId="@t.Id"
+                                           class="badge bg-primary-subtle text-primary border text-decoration-none"
+                                           title="View all @t.MemberCount members in @t.Name">
+                                            @t.MemberCount member@(t.MemberCount != 1 ? "s" : "")
+                                        </a>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-light text-muted border">0 members</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (t.OpenTicketCount > 0)
+                                {
+                                    <a asp-controller="ClientRequests" asp-action="Index" asp-route-teamId="@t.Id"
+                                       class="badge bg-primary-subtle text-primary border text-decoration-none"
+                                       title="View @t.OpenTicketCount active tickets in this queue">
+                                        @t.OpenTicketCount
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">0</span>
+                                }
+                            </td>
+                            <td>
+                                @if (t.IsActive)
+                                {
+                                    <span class="badge bg-success-subtle text-success border">Active</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary border">Inactive</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <!-- View Users under this team button -->
+                                    <a asp-controller="Users" asp-action="Index" asp-route-teamId="@t.Id"
+                                       class="btn btn-sm btn-fms-primary d-inline-flex align-items-center gap-1"
+                                       title="See all users under @t.Name">
+                                        <i class="bi bi-people-fill"></i>
+                                        <span>View Users</span>
+                                    </a>
+
+                                    <!-- Quick Preview Modal Button -->
+                                    <button type="button" class="btn btn-sm btn-fms-secondary"
+                                            data-bs-toggle="modal" data-bs-target="#teamModal-@t.Id"
+                                            title="Quick preview members of @t.Name">
+                                        <i class="bi bi-eye"></i>
+                                    </button>
+
+                                    @if (isAdmin)
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-sm btn-fms-secondary" title="Edit team settings">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                    }
+                                </div>
+
+                                <!-- Quick Preview Modal -->
+                                <div class="modal fade text-start" id="teamModal-@t.Id" tabindex="-1">
+                                    <div class="modal-dialog modal-dialog-centered modal-lg">
+                                        <div class="modal-content shadow-lg border-0">
+                                            <div class="modal-header py-3 bg-light border-bottom">
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="bg-primary text-white rounded-circle p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                                                        <i class="bi bi-diagram-3-fill fs-6"></i>
+                                                    </div>
+                                                    <div>
+                                                        <h6 class="modal-title fw-bold mb-0">@t.Name — Team Members</h6>
+                                                        <span class="small text-muted">@(t.Description ?? "Operational Department Queue")</span>
+                                                    </div>
+                                                </div>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body p-0">
+                                                @if (memberList.Count > 0)
+                                                {
+                                                    <div class="table-responsive">
+                                                        <table class="table table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                                                            <thead class="table-light">
+                                                                <tr>
+                                                                    <th class="ps-3">User</th>
+                                                                    <th>Username</th>
+                                                                    <th>Role</th>
+                                                                    <th class="text-center">Open Tickets</th>
+                                                                    <th>Status</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach (var u in memberList)
+                                                                {
+                                                                    <tr>
+                                                                        <td class="ps-3">
+                                                                            <div class="d-flex align-items-center gap-2">
+                                                                                <span class="user-avatar-circle" style="width: 28px; height: 28px; font-size: 0.75rem; background: @Text.AvatarColor(u.FullName);">
+                                                                                    @Text.Initials(u.FullName)
+                                                                                </span>
+                                                                                <div>
+                                                                                    <div class="fw-bold text-dark">@u.FullName</div>
+                                                                                    <div class="text-muted small" style="font-size: 0.75rem;">@(u.Email ?? "No email")</div>
+                                                                                </div>
+                                                                            </div>
+                                                                        </td>
+                                                                        <td><code>@u.Username</code></td>
+                                                                        <td>
+                                                                            <span class="badge @(u.Role switch {
+                                                                                Roles.Admin => "role-admin",
+                                                                                Roles.Manager => "role-manager",
+                                                                                Roles.Agent => "role-agent",
+                                                                                _ => "role-viewer"
+                                                                            })">@u.Role</span>
+                                                                        </td>
+                                                                        <td class="text-center">
+                                                                            @if (u.OpenTicketCount > 0)
+                                                                            {
+                                                                                <span class="badge bg-primary-subtle text-primary border">@u.OpenTicketCount</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <span class="text-muted small">0</span>
+                                                                            }
+                                                                        </td>
+                                                                        <td>
+                                                                            @if (u.IsActive)
+                                                                            {
+                                                                                <span class="badge bg-success-subtle text-success border">Active</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <span class="badge bg-secondary-subtle text-secondary border">Inactive</span>
+                                                                            }
+                                                                        </td>
+                                                                    </tr>
+                                                                }
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="text-center py-5 text-muted">
+                                                        <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+                                                        <p class="mb-1 fw-semibold">No users currently assigned to @t.Name</p>
+                                                        <p class="small mb-0">Use the User Roster or registration form to assign staff to this department.</p>
+                                                    </div>
+                                                }
+                                            </div>
+                                            <div class="modal-footer py-2 bg-light border-top d-flex justify-content-between">
+                                                <span class="small text-muted">
+                                                    Total: <strong>@memberList.Count</strong> assigned member@(memberList.Count != 1 ? "s" : "")
+                                                </span>
+                                                <div class="d-flex gap-2">
+                                                    <button type="button" class="btn btn-fms-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+                                                    <a asp-controller="Users" asp-action="Index" asp-route-teamId="@t.Id" class="btn btn-fms-primary btn-sm">
+                                                        <i class="bi bi-box-arrow-up-right me-1"></i> Open in User Roster
+                                                    </a>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    else
+    {
+        <div class="p-5 text-center text-muted">
+            <i class="bi bi-diagram-3 fs-1 d-block mb-2"></i>
+            <h5>No teams configured</h5>
+            <p class="small mb-3">Create your first department or team queue.</p>
+            @if (isAdmin)
+            {
+                <a asp-action="Create" class="btn btn-fms-primary btn-sm">Create Team</a>
+            }
+        </div>
+    }
+</div>

@@ -1,0 +1,445 @@
+@model ClientRequestTracker.Models.ViewModels.TicketListViewModel
+@{
+    ViewData["Title"] = "Support Tickets";
+    var q = Model.Query;
+    var counts = Model.ViewCounts;
+    string ActiveTab(string key) => string.Equals(q.View ?? "active", key, StringComparison.OrdinalIgnoreCase) ? "active" : "";
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3">
+    <div>
+        <h1 class="page-title mb-0">Support Tickets</h1>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        @if (CurrentUser.CanManage)
+        {
+            <a asp-action="ExportToExcel"
+               asp-all-route-data="@q.ToRouteValues()"
+               class="btn btn-fms-secondary btn-sm">
+                <i class="bi bi-file-earmark-excel text-success"></i> Export Excel
+            </a>
+        }
+        @if (CurrentUser.CanWork)
+        {
+            <a asp-action="Create" class="btn btn-fms-primary btn-sm">
+                <i class="bi bi-plus-lg"></i> Add Request
+            </a>
+        }
+    </div>
+</div>
+
+<!-- =====================================================================
+     Quick View Tabs
+     ===================================================================== -->
+<div class="fms-view-tabs">
+    <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "active", page: 1)" class="fms-tab-link @ActiveTab("active")">
+        <i class="bi bi-inboxes"></i> Active Queue
+        <span class="tab-badge">@counts.GetValueOrDefault("active", 0)</span>
+    </a>
+
+    <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "mine", page: 1)" class="fms-tab-link @ActiveTab("mine")">
+        <i class="bi bi-person-check"></i> Assigned to Me
+        <span class="tab-badge">@counts.GetValueOrDefault("mine", 0)</span>
+    </a>
+
+    @if (CurrentUser.CanManage)
+    {
+        <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "unassigned", page: 1)" class="fms-tab-link @ActiveTab("unassigned")">
+            <i class="bi bi-question-circle"></i> Unassigned
+            <span class="tab-badge">@counts.GetValueOrDefault("unassigned", 0)</span>
+        </a>
+    }
+
+    <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "overdue", page: 1)" class="fms-tab-link @ActiveTab("overdue")">
+        <i class="bi bi-exclamation-triangle text-danger"></i> Overdue / SLA Risk
+        <span class="tab-badge">@counts.GetValueOrDefault("overdue", 0)</span>
+    </a>
+
+    <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "waiting", page: 1)" class="fms-tab-link @ActiveTab("waiting")">
+        <i class="bi bi-hourglass-split text-warning"></i> Waiting for Client
+        <span class="tab-badge">@counts.GetValueOrDefault("waiting", 0)</span>
+    </a>
+
+    <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "closed", page: 1)" class="fms-tab-link @ActiveTab("closed")">
+        <i class="bi bi-check2-all text-success"></i> Resolved
+        <span class="tab-badge">@counts.GetValueOrDefault("closed", 0)</span>
+    </a>
+
+    <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(view: "all", page: 1)" class="fms-tab-link @ActiveTab("all")">
+        <i class="bi bi-collection"></i> All Tickets
+        <span class="tab-badge">@counts.GetValueOrDefault("all", 0)</span>
+    </a>
+</div>
+
+<!-- =====================================================================
+     Filter Bar
+     ===================================================================== -->
+<div class="fms-card mb-4">
+    <div class="p-3">
+        <form asp-action="Index" method="get">
+            <input type="hidden" name="view" value="@q.View" />
+            <input type="hidden" name="sort" value="@q.Sort" />
+            <input type="hidden" name="dir" value="@q.Dir" />
+
+            <div class="row g-2 align-items-end">
+                <!-- Search text -->
+                <div class="col-md-3">
+                    <label class="form-label small">Search</label>
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" name="search" value="@q.Search" class="form-control" placeholder="Code, client, title..." />
+                    </div>
+                </div>
+
+                <!-- Status -->
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All Statuses</option>
+                        @foreach (var s in TicketStatus.All)
+                        {
+                            <option value="@s" selected="@(q.Status == s)">@s</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Priority -->
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Priority</label>
+                    <select name="priority" class="form-select form-select-sm">
+                        <option value="">All Priorities</option>
+                        @foreach (var p in TicketPriority.All)
+                        {
+                            <option value="@p" selected="@(q.Priority == p)">@p</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Type -->
+                <div class="col-6 col-md-2">
+                    <label class="form-label small">Type</label>
+                    <select name="requestType" class="form-select form-select-sm">
+                        <option value="">All Types</option>
+                        @foreach (var t in TicketTypes.All)
+                        {
+                            <option value="@t" selected="@(q.RequestType == t)">@t</option>
+                        }
+                    </select>
+                </div>
+
+                <!-- Assignee -->
+                @if (CurrentUser.CanManage)
+                {
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small">Assignee</label>
+                        <select name="assigneeId" class="form-select form-select-sm">
+                            <option value="">All Assignees</option>
+                            <option value="-1" selected="@(q.AssigneeId == -1)">-- Unassigned --</option>
+                            @foreach (var a in Model.Assignees)
+                            {
+                                <option value="@a.Id" selected="@(q.AssigneeId == a.Id)">@a.FullName</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <!-- Actions -->
+                <div class="col-12 col-md-1 d-flex gap-1">
+                    <button type="submit" class="btn btn-fms-primary btn-sm w-100 justify-content-center" title="Apply filter">
+                        Filter
+                    </button>
+                    @if (q.HasAdvancedFilters || !string.IsNullOrEmpty(q.Search))
+                    {
+                        <a asp-action="Index" asp-route-view="@q.View" class="btn btn-fms-secondary btn-sm" title="Clear filter">
+                            <i class="bi bi-x-lg"></i>
+                        </a>
+                    }
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- =====================================================================
+     Tickets Table
+     ===================================================================== -->
+<div class="fms-card">
+    @if (Model.Result.Items.Count > 0)
+    {
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "code", dir: q.Sort == "code" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                Code
+                                @if (q.Sort == "code") { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "client", dir: q.Sort == "client" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                Client
+                                @if (q.Sort == "client") { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "title", dir: q.Sort == "title" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                Subject
+                                @if (q.Sort == "title") { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th>Type</th>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "priority", dir: q.Sort == "priority" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                Priority
+                                @if (q.Sort == "priority") { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "status", dir: q.Sort == "status" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                Status
+                                @if (q.Sort == "status") { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th>Assignee</th>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "due", dir: q.Sort == "due" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                SLA Due
+                                @if (q.Sort == "due") { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th class="sortable">
+                            <a asp-action="Index" asp-all-route-data="@q.ToRouteValues(sort: "created", dir: q.Sort == "created" && q.Dir == "asc" ? "desc" : "asc")" class="text-reset d-flex align-items-center gap-1">
+                                Created
+                                @if (q.Sort == "created" || string.IsNullOrEmpty(q.Sort)) { <i class="bi bi-arrow-@(q.Dir == "asc" ? "up" : "down")"></i> }
+                            </a>
+                        </th>
+                        <th class="text-end" style="min-width: 140px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Result.Items)
+                    {
+                        var isBreached = item.Sla == SlaState.Breached || item.IsTargetOverdue;
+                        <tr class="@(isBreached ? "row-overdue" : "")">
+                            <!-- Code -->
+                            <td>
+                                <a asp-action="Details" asp-route-id="@item.Id" class="fw-bold text-primary">
+                                    @(item.RequestCode ?? $"#{item.Id}")
+                                </a>
+                            </td>
+
+                            <!-- Client -->
+                            <td>
+                                <span class="fw-semibold">@item.ClientName</span>
+                            </td>
+
+                            <!-- Title + Snippet -->
+                            <td>
+                                <div class="fw-semibold text-truncate" style="max-width: 280px;" title="@item.Title">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="text-dark">
+                                        @item.Title
+                                    </a>
+                                </div>
+                                @if (!string.IsNullOrEmpty(item.Description))
+                                {
+                                    <div class="text-muted small text-truncate" style="max-width: 280px;">
+                                        @Text.Truncate(item.Description, 65)
+                                    </div>
+                                }
+                                <div class="d-flex align-items-center gap-2 mt-1">
+                                    @if (item.CommentCount > 0)
+                                    {
+                                        <span class="text-muted small" title="@item.CommentCount comments"><i class="bi bi-chat-left-text me-1"></i>@item.CommentCount</span>
+                                    }
+                                    @if (item.AttachmentCount > 0)
+                                    {
+                                        <span class="text-muted small" title="@item.AttachmentCount attachments"><i class="bi bi-paperclip me-1"></i>@item.AttachmentCount</span>
+                                    }
+                                </div>
+                            </td>
+
+                            <!-- Type -->
+                            <td>
+                                <span class="badge bg-light text-secondary border">@item.RequestType</span>
+                            </td>
+
+                            <!-- Priority -->
+                            <td>
+                                <span class="badge-prio @TicketPriority.CssClass(item.Priority)">
+                                    @item.Priority
+                                </span>
+                            </td>
+
+                            <!-- Status -->
+                            <td>
+                                <span class="badge-status @TicketStatus.CssClass(item.Status)">
+                                    @item.Status
+                                </span>
+                            </td>
+
+                            <!-- Assignee -->
+                            <td>
+                                @if (!string.IsNullOrEmpty(item.DisplayAssignee))
+                                {
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="user-avatar-circle" style="width: 24px; height: 24px; font-size: 0.68rem; background: @Text.AvatarColor(item.DisplayAssignee);">
+                                            @Text.Initials(item.DisplayAssignee)
+                                        </span>
+                                        <div style="line-height: 1.15;">
+                                            <span class="small fw-semibold text-truncate d-block" style="max-width: 130px;">@item.DisplayAssignee</span>
+                                            @if (!string.IsNullOrEmpty(item.ManagerName))
+                                            {
+                                                <span class="text-muted text-truncate d-block" style="font-size: 0.68rem;" title="Manager: @item.ManagerName">
+                                                    <i class="bi bi-person-badge"></i> @item.ManagerName
+                                                </span>
+                                            }
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary-subtle text-secondary small">Unassigned</span>
+                                }
+                            </td>
+
+                            <!-- SLA Due -->
+                            <td>
+                                @if (item.SlaDueDate.HasValue)
+                                {
+                                    <span class="badge-sla @(item.Sla switch {
+                                        SlaState.Met => "sla-met",
+                                        SlaState.OnTrack => "sla-ontrack",
+                                        SlaState.AtRisk => "sla-atrisk",
+                                        SlaState.Breached => "sla-breached",
+                                        _ => "sla-ontrack"
+                                    })">
+                                        <i class="bi @(item.Sla switch {
+                                            SlaState.Met => "bi-check-lg",
+                                            SlaState.Breached => "bi-exclamation-octagon",
+                                            SlaState.AtRisk => "bi-hourglass-split",
+                                            _ => "bi-clock"
+                                        })"></i>
+                                        @Text.Relative(item.SlaDueDate.Value)
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">-</span>
+                                }
+                            </td>
+
+                            <!-- Created Date -->
+                            <td class="tabular-nums small text-muted">
+                                @item.RequestDate.ToString("dd-MMM-yyyy")
+                            </td>
+
+                            <!-- Actions -->
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-fms-secondary" title="View details">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+
+                                    @if (TicketAccess.CanEdit(CurrentUser, item))
+                                    {
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-fms-secondary" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+
+                                        <!-- Quick Status Dropdown -->
+                                        <div class="dropdown">
+                                            <button class="btn btn-sm btn-fms-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" title="Change status">
+                                                <i class="bi bi-arrow-repeat"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                                                <li class="dropdown-header">Update Status</li>
+                                                @foreach (var s in TicketStatus.All)
+                                                {
+                                                    if (s != item.Status)
+                                                    {
+                                                        <li>
+                                                            <form asp-action="UpdateStatus" asp-route-id="@item.Id" asp-route-status="@s" method="post" class="m-0">
+                                                                <button type="submit" class="dropdown-item py-1">
+                                                                    Mark as @s
+                                                                </button>
+                                                            </form>
+                                                        </li>
+                                                    }
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
+
+                                    @if (CurrentUser.CanManage)
+                                    {
+                                        <form asp-action="Archive" asp-route-id="@item.Id" method="post" class="d-inline" onsubmit="return confirm('Archive ticket @item.RequestCode?');">
+                                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Archive">
+                                                <i class="bi bi-archive"></i>
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Paging Footer -->
+        <div class="p-3 border-top d-flex flex-column flex-sm-row align-items-center justify-content-between gap-2">
+            <div class="text-muted small">
+                Showing <strong class="text-dark tabular-nums">@Model.Result.FirstItem</strong> to 
+                <strong class="text-dark tabular-nums">@Model.Result.LastItem</strong> of 
+                <strong class="text-dark tabular-nums">@Model.Result.TotalCount</strong> requests
+            </div>
+
+            @if (Model.Result.TotalPages > 1)
+            {
+                <nav aria-label="Ticket pagination">
+                    <ul class="pagination pagination-sm m-0">
+                        <li class="page-item @(Model.Result.Page <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-all-route-data="@q.ToRouteValues(page: Model.Result.Page - 1)">
+                                Previous
+                            </a>
+                        </li>
+
+                        @for (int pNum = Math.Max(1, Model.Result.Page - 2); pNum <= Math.Min(Model.Result.TotalPages, Model.Result.Page + 2); pNum++)
+                        {
+                            <li class="page-item @(pNum == Model.Result.Page ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-all-route-data="@q.ToRouteValues(page: pNum)">
+                                    @pNum
+                                </a>
+                            </li>
+                        }
+
+                        <li class="page-item @(Model.Result.Page >= Model.Result.TotalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-all-route-data="@q.ToRouteValues(page: Model.Result.Page + 1)">
+                                Next
+                            </a>
+                        </li>
+                    </ul>
+                </nav>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="p-5 text-center">
+            <div class="rounded-circle d-inline-flex align-items-center justify-content-center mb-3"
+                 style="width: 64px; height: 64px; background: #f1f5f9; color: #64748b; font-size: 1.8rem;">
+                <i class="bi bi-inbox"></i>
+            </div>
+            <h5 class="fw-bold mb-1">No requests found</h5>
+            <p class="text-muted small mb-3">No active client requests match your current filters or assigned queue.</p>
+            @if (CurrentUser.CanWork)
+            {
+                <a asp-action="Create" class="btn btn-fms-primary btn-sm">
+                    <i class="bi bi-plus-lg"></i> Create First Request
+                </a>
+            }
+        </div>
+    }
+</div>
