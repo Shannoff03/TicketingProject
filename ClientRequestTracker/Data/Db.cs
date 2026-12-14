@@ -133,7 +133,16 @@ namespace ClientRequestTracker.Data
                 }
 
                 // Link legacy free-text assignees / creators to user accounts where names match.
-                await con.ExecuteAsync(UserLinkSql);
+                // Runs once per database (recorded in dbo.AppMigrations), so a user renamed later
+                // can never pick up old tickets on a restart.
+                await con.ExecuteAsync(@"
+                    IF OBJECT_ID('dbo.AppMigrations') IS NULL
+                        CREATE TABLE dbo.AppMigrations (Name NVARCHAR(100) NOT NULL PRIMARY KEY, AppliedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());");
+                if (await con.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.AppMigrations WHERE Name = 'LegacyUserLink'") == 0)
+                {
+                    await con.ExecuteAsync(UserLinkSql);
+                    await con.ExecuteAsync("INSERT INTO dbo.AppMigrations (Name) VALUES ('LegacyUserLink');");
+                }
 
                 logger.LogInformation("Database schema verified.");
             }

@@ -235,27 +235,20 @@
                                 <span class="fw-semibold">@item.ClientName</span>
                             </td>
 
-                            <!-- Title + Snippet -->
+                            <!-- Title only: the description is shown on the Details page -->
                             <td>
-                                <div class="fw-semibold text-truncate" style="max-width: 280px;" title="@item.Title">
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="text-dark">
+                                <!-- Subject and its comment/attachment counts share one line, so every row has the same height -->
+                                <div class="d-flex align-items-center gap-2" style="max-width: 340px;">
+                                    <a asp-action="Details" asp-route-id="@item.Id" class="text-dark fw-semibold text-truncate" title="@item.Title">
                                         @item.Title
                                     </a>
-                                </div>
-                                @if (!string.IsNullOrEmpty(item.Description))
-                                {
-                                    <div class="text-muted small text-truncate" style="max-width: 280px;">
-                                        @Text.Truncate(item.Description, 65)
-                                    </div>
-                                }
-                                <div class="d-flex align-items-center gap-2 mt-1">
                                     @if (item.CommentCount > 0)
                                     {
-                                        <span class="text-muted small" title="@item.CommentCount comments"><i class="bi bi-chat-left-text me-1"></i>@item.CommentCount</span>
+                                        <span class="tk-meta" title="@item.CommentCount comment@(item.CommentCount == 1 ? "" : "s")"><i class="bi bi-chat-left-text"></i>@item.CommentCount</span>
                                     }
                                     @if (item.AttachmentCount > 0)
                                     {
-                                        <span class="text-muted small" title="@item.AttachmentCount attachments"><i class="bi bi-paperclip me-1"></i>@item.AttachmentCount</span>
+                                        <span class="tk-meta" title="@item.AttachmentCount attachment@(item.AttachmentCount == 1 ? "" : "s")"><i class="bi bi-paperclip"></i>@item.AttachmentCount</span>
                                     }
                                 </div>
                             </td>
@@ -443,3 +436,8 @@
         </div>
     }
 </div>
+
+<style>
+    .tk-meta { flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.05rem 0.45rem;
+               border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; color: #64748b; font-size: 0.72rem; line-height: 1.4; }
+</style>
