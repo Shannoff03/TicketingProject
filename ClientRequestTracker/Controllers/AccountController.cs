@@ -85,6 +85,16 @@ namespace ClientRequestTracker.Controllers
                 ModelState.AddModelError(nameof(model.DesiredUsername), "This username is already taken. Please choose another or leave it blank.");
             }
 
+            // Never trust the posted values: Admin cannot be requested, and the team must be an active one.
+            if (model.RequestedRole != Roles.Agent && model.RequestedRole != Roles.Viewer && model.RequestedRole != Roles.Manager)
+            {
+                ModelState.AddModelError(nameof(model.RequestedRole), "Choose Agent, Viewer or Manager.");
+            }
+            if (model.TeamId.HasValue && !teams.Any(t => t.Id == model.TeamId.Value))
+            {
+                ModelState.AddModelError(nameof(model.TeamId), "Choose a team from the list, or leave it blank.");
+            }
+
             if (!ModelState.IsValid)
             {
                 model.TeamOptions = BuildTeamOptions(teams, model.TeamId);
@@ -172,6 +182,7 @@ namespace ClientRequestTracker.Controllers
             var user = await _users.GetByUsernameAsync(model.Username);
             if (user == null || !user.IsActive)
             {
+                _hasher.VerifyHashedPassword(new AppUser(), TimingDummyHash, model.Password ?? string.Empty);
                 // Audit trail for brute-force and disabled-account attempts (the username is not echoed to the user).
                 _logger.LogWarning("Failed sign-in for {Username} from {Ip}: {Reason}.",
                     model.Username, HttpContext.Connection.RemoteIpAddress, user == null ? "unknown user" : "inactive account");
@@ -197,6 +208,10 @@ namespace ClientRequestTracker.Controllers
 
             return RedirectToLocal(model.ReturnUrl);
         }
+
+        // A real PBKDF2 hash of a random value, computed once; verifying against it costs the same as a real check.
+        private static readonly string TimingDummyHash =
+            new PasswordHasher<AppUser>().HashPassword(new AppUser(), Guid.NewGuid().ToString("N"));
 
         private async Task SignInUserAsync(AppUser user, bool rememberMe)
         {

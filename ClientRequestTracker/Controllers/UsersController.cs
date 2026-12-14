@@ -334,6 +334,12 @@ namespace ClientRequestTracker.Controllers
                 return Forbid();
             }
 
+            if (req.Status != "Pending")
+            {
+                TempData["ErrorMessage"] = "This access request has already been processed.";
+                return RedirectToAction(nameof(Requests));
+            }
+
             await _accountRequests.SetStatusAsync(id, "Rejected", _currentUser.Id, notes ?? "Rejected by department management.");
             _logger.LogInformation("{Actor} rejected account request #{RequestId} for {Applicant}", _currentUser.FullName, id, req.FullName);
 

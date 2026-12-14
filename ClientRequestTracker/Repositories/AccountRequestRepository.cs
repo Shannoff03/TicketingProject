@@ -86,7 +86,7 @@ namespace ClientRequestTracker.Repositories
                     ProcessedByUserId = @ProcessedByUserId,
                     ProcessedDate = SYSDATETIME(),
                     AdminNotes = @Notes
-                WHERE Id = @Id;";
+                WHERE Id = @Id AND Status = 'Pending';"; // a processed request is never rewritten
 
             await using var con = await _db.OpenAsync();
             await con.ExecuteAsync(sql, new { Id = id, Status = status, ProcessedByUserId = processedByUserId, Notes = notes });

@@ -145,15 +145,19 @@ namespace ClientRequestTracker.Data
         }
 
         public const string UserLinkSql = @"
+            -- Legacy free-text names are linked only when exactly one user has that name and that
+            -- user existed before the ticket, so a later look-alike account never gains old tickets.
             UPDATE r SET AssignedToUserId = u.Id
             FROM dbo.ClientRequests r
-            JOIN dbo.Users u ON u.FullName = r.AssignedTo
-            WHERE r.AssignedToUserId IS NULL AND r.AssignedTo IS NOT NULL AND r.AssignedTo <> '';
+            JOIN dbo.Users u ON u.FullName = r.AssignedTo AND u.CreatedDate <= r.CreatedDate
+            WHERE r.AssignedToUserId IS NULL AND r.AssignedTo IS NOT NULL AND r.AssignedTo <> ''
+              AND (SELECT COUNT(*) FROM dbo.Users x WHERE x.FullName = r.AssignedTo) = 1;
 
             UPDATE r SET CreatedByUserId = u.Id
             FROM dbo.ClientRequests r
-            JOIN dbo.Users u ON u.FullName = r.CreatedBy
-            WHERE r.CreatedByUserId IS NULL AND r.CreatedBy IS NOT NULL AND r.CreatedBy <> '';
+            JOIN dbo.Users u ON u.FullName = r.CreatedBy AND u.CreatedDate <= r.CreatedDate
+            WHERE r.CreatedByUserId IS NULL AND r.CreatedBy IS NOT NULL AND r.CreatedBy <> ''
+              AND (SELECT COUNT(*) FROM dbo.Users x WHERE x.FullName = r.CreatedBy) = 1;
 
             UPDATE r SET ManagerUserId = u.ManagerUserId
             FROM dbo.ClientRequests r

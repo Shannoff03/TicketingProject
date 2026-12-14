@@ -282,7 +282,7 @@ namespace ClientRequestTracker.Repositories
                 SELECT CAST(SCOPE_IDENTITY() AS INT);";
             await using var con = await _db.OpenAsync();
             var id = await con.ExecuteScalarAsync<int>(sql, u);
-            await con.ExecuteAsync(DbInitializer.UserLinkSql);
+            // No legacy name linking here: a new account must not inherit tickets by name.
             _cache.Remove(AssignableCacheKey);
             return id;
         }

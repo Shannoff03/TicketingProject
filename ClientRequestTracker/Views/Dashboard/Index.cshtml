@@ -111,31 +111,75 @@
         </div>
     </div>
 
-    <!-- Status Breakdown -->
+    <!-- Status Breakdown: donut + total in the centre + a key row per status (swatch, name, count, share) -->
+    @{
+        // Colour follows the status, never its rank. Validated categorical slots 1-5 (dataviz palette, light mode).
+        var statusColors = new Dictionary<string, string>
+        {
+            ["Open"] = "#257de0",
+            ["In Progress"] = "#f47230",
+            ["Waiting for Client"] = "#00b894",
+            ["Completed"] = "#f2a600",
+            ["Rejected"] = "#ee7fac"
+        };
+        string ColorFor(string label) => statusColors.TryGetValue(label, out var c) ? c : "#94a3b8";
+        var statusTotal = Model.ByStatus.Sum(x => x.Count);
+    }
     <div class="col-lg-4">
         <div class="fms-card h-100">
             <div class="fms-card-header">
                 <div class="fw-bold"><i class="bi bi-pie-chart me-2 text-primary"></i> Status Distribution</div>
             </div>
-            <div class="fms-card-body d-flex flex-column align-items-center justify-content-center">
-                <div style="position: relative; height: 200px; width: 100%;">
-                    <canvas id="statusChart"></canvas>
-                </div>
-                <div class="w-100 mt-3 pt-2 border-top">
-                    <div class="d-flex justify-content-around small text-muted text-center">
+            <div class="fms-card-body">
+                @if (statusTotal == 0)
+                {
+                    <div class="text-muted text-center py-5 small">No tickets yet.</div>
+                }
+                else
+                {
+                    <div class="sd-donut">
+                        <canvas id="statusChart" role="img" aria-label="Tickets by status: @string.Join(", ", Model.ByStatus.Select(x => $"{x.Label} {x.Count}"))"></canvas>
+                        <div class="sd-center" aria-hidden="true">
+                            <div class="sd-total">@statusTotal</div>
+                            <div class="sd-total-label">Total tickets</div>
+                        </div>
+                    </div>
+                    <ul class="sd-key list-unstyled mb-0">
                         @foreach (var s in Model.ByStatus)
                         {
-                            <div>
-                                <div class="fw-bold text-dark">@s.Count</div>
-                                <div style="font-size: 0.72rem;">@s.Label</div>
-                            </div>
+                            var pct = statusTotal == 0 ? 0 : (int)Math.Round(s.Count * 100.0 / statusTotal);
+                            <li class="@(s.Count == 0 ? "sd-zero" : "")">
+                                <a asp-controller="ClientRequests" asp-action="Index" asp-route-status="@s.Label" class="sd-row">
+                                    <span class="sd-swatch" style="background: @ColorFor(s.Label);"></span>
+                                    <span class="sd-name">@s.Label</span>
+                                    <span class="sd-count">@s.Count</span>
+                                    <span class="sd-pct">@pct%</span>
+                                </a>
+                            </li>
                         }
-                    </div>
-                </div>
+                    </ul>
+                }
             </div>
         </div>
     </div>
 </div>
+
+<style>
+    .sd-donut { position: relative; height: 190px; margin: 0.25rem auto 1rem; max-width: 220px; }
+    .sd-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+    .sd-total { font-size: 2.1rem; font-weight: 700; color: #0f172a; line-height: 1; }
+    .sd-total-label { font-size: 0.72rem; color: #64748b; margin-top: 0.3rem; }
+    .sd-key { border-top: 1px solid var(--fms-border); padding-top: 0.5rem; }
+    .sd-row { display: grid; grid-template-columns: 12px 1fr auto 3.2rem; align-items: center; gap: 0.6rem;
+              padding: 0.4rem 0.5rem; border-radius: 8px; color: #334155; text-decoration: none; font-size: 0.84rem; }
+    .sd-row:hover { background: #f1f5f9; color: #0f172a; }
+    .sd-swatch { width: 12px; height: 12px; border-radius: 4px; }
+    .sd-count { font-weight: 600; color: #0f172a; font-variant-numeric: tabular-nums; }
+    .sd-pct { text-align: right; color: #64748b; font-variant-numeric: tabular-nums; }
+    .sd-zero .sd-row { color: #94a3b8; }
+    .sd-zero .sd-count { color: #94a3b8; font-weight: 500; }
+    .sd-zero .sd-swatch { opacity: 0.35; }
+</style>
 
 <!-- =====================================================================
      Bottom Section: Urgent Tickets & Workload / Activity
@@ -468,29 +512,46 @@
             });
         }
 
-        // Status doughnut chart
+        // Status doughnut chart: colours come from the same per-status map as the key below it.
         var statusLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByStatus.Select(s => s.Label)));
         var statusCounts = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByStatus.Select(s => s.Count)));
+        var statusColors = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.ByStatus.Select(s => ColorFor(s.Label))));
         var statusCtx = document.getElementById('statusChart');
         if (statusCtx) {
+            var statusTotal = statusCounts.reduce(function (a, b) { return a + b; }, 0);
             new Chart(statusCtx, {
                 type: 'doughnut',
                 data: {
                     labels: statusLabels,
                     datasets: [{
                         data: statusCounts,
-                        backgroundColor: ['#64748b', '#2563eb', '#d97706', '#059669', '#dc2626'],
-                        borderWidth: 2,
-                        borderColor: '#ffffff'
+                        backgroundColor: statusColors,
+                        borderWidth: 2,              // 2px surface gap between segments
+                        borderColor: '#ffffff',
+                        borderRadius: 4,
+                        hoverOffset: 6
                     }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    cutout: '68%',
+                    layout: { padding: 6 },
                     plugins: {
-                        legend: { display: false }
-                    },
-                    cutout: '72%'
+                        legend: { display: false },   // the key list under the chart is the legend
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            padding: 10,
+                            displayColors: true,
+                            boxPadding: 4,
+                            callbacks: {
+                                label: function (ctx) {
+                                    var pct = statusTotal ? Math.round(ctx.parsed * 100 / statusTotal) : 0;
+                                    return ' ' + ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
                 }
             });
         }
