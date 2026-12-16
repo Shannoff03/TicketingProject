@@ -39,7 +39,7 @@ Create an **empty** database. In Management Studio, connect to your local SQL Se
 CREATE DATABASE [FMS-VTS_Tracker];
 ```
 
-Do not create any tables. On its first start, the app runs [`Database/Schema.sql`](ClientRequestTracker/Database/Schema.sql) and creates them all. The script runs on every start. It only adds what is missing and never deletes data.
+Do not create any tables. On its first start, the app runs [`Database/Schema.sql`](ClientRequestTracker/Database/Schema.sql) and creates them all. The script runs again only when a new version of the app changes it. It only adds what is missing and never deletes data.
 
 ### 3. Set the connection string
 

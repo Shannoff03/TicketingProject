@@ -93,8 +93,8 @@ builder.Services
 
             var users = ctx.HttpContext.RequestServices.GetRequiredService<IUserRepository>();
             var info = await users.GetSecurityInfoAsync(userId);
-            var sessionEnded = ctx.HttpContext.RequestServices.GetRequiredService<IMemoryCache>()
-                .TryGetValue(AppClaims.EndedSessionKey(ctx.Principal?.FindFirstValue(AppClaims.SessionId)), out _);
+            var sessionId = ctx.Principal?.FindFirstValue(AppClaims.SessionId);
+            var sessionEnded = sessionId != null && await users.IsSessionEndedAsync(sessionId);
             if (sessionEnded || info == null || !info.IsActive || info.SecurityStamp.ToString() != stampClaim || info.Role != roleClaim)
             {
                 ctx.RejectPrincipal();

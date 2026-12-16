@@ -1,5 +1,7 @@
 using System.Data.Common;
 using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using ClientRequestTracker.Models;
 using Dapper;
@@ -61,12 +63,26 @@ namespace ClientRequestTracker.Data
             {
                 await using var con = await factory.OpenAsync();
 
-                var script = ReadEmbeddedScript();
-                var batches = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
-                foreach (var batch in batches)
+                await con.ExecuteAsync(@"
+                    IF OBJECT_ID('dbo.AppMigrations') IS NULL
+                        CREATE TABLE dbo.AppMigrations (Name NVARCHAR(100) NOT NULL PRIMARY KEY, AppliedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());");
+
+                // A script that this database already has is skipped. It recreates triggers, which needs more rights than
+                // an IIS app pool account should have. A changed script runs once, so start that build first with an
+                // account that owns the database.
+                var script = ReadEmbeddedScript().Replace("\r\n", "\n");
+                var version = "Schema:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
+                if (await con.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.AppMigrations WHERE Name = @version", new { version }) == 0)
                 {
-                    if (string.IsNullOrWhiteSpace(batch)) continue;
-                    await con.ExecuteAsync(batch, commandTimeout: 300);
+                    var batches = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+                    foreach (var batch in batches)
+                    {
+                        if (string.IsNullOrWhiteSpace(batch)) continue;
+                        await con.ExecuteAsync(batch, commandTimeout: 300);
+                    }
+                    await con.ExecuteAsync(@"
+                        IF NOT EXISTS (SELECT 1 FROM dbo.AppMigrations WHERE Name = @version)
+                            INSERT INTO dbo.AppMigrations (Name) VALUES (@version);", new { version });
                 }
 
                 // Ensure standard teams exist
@@ -141,9 +157,6 @@ namespace ClientRequestTracker.Data
                 // Link legacy free-text assignees / creators to user accounts where names match.
                 // Runs once per database (recorded in dbo.AppMigrations), so a user renamed later
                 // can never pick up old tickets on a restart.
-                await con.ExecuteAsync(@"
-                    IF OBJECT_ID('dbo.AppMigrations') IS NULL
-                        CREATE TABLE dbo.AppMigrations (Name NVARCHAR(100) NOT NULL PRIMARY KEY, AppliedDate DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());");
                 if (await con.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.AppMigrations WHERE Name = 'LegacyUserLink'") == 0)
                 {
                     await con.ExecuteAsync(UserLinkSql);

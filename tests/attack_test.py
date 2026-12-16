@@ -243,7 +243,9 @@ codes = [post("viewer", "/Account/ChangePassword", {"CurrentPassword": "guess", 
 check("guessing the current password is limited", 429 in codes, codes)
 
 print("waiting two minutes for the sign-in limit..."); time.sleep(61)
-for _ in range(10): L.login(f"zz{RUN}_manager", "wrong")
+# SQL Server also matches full-width letters, so half the guesses use them: every spelling must count for the same account.
+wide = lambda s: "".join(chr(ord(c) + 0xFEE0) if c.isalnum() else c for c in s)
+for i in range(10): L.login(wide(f"zz{RUN}_manager") if i % 2 else f"zz{RUN}_manager", "wrong")
 time.sleep(61)
 _, st, _ = L.login(f"zz{RUN}_manager", PW); check("after 10 failures even the right password waits 15 minutes", st == 200, st)
 _, st, _ = L.login(f"zz{RUN}_admin", PW); check("other users can still sign in", st == 302, st)

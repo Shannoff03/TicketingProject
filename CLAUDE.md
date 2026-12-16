@@ -23,7 +23,7 @@ There is no .NET test project. Black-box HTTP suites are in `tests/` (see `tests
 - `Repositories/`: Dapper data access (Ticket, Dashboard, User/Team, AccountRequest).
 - `Services/`: `CurrentUser` (user context and row-level rules), `SlaService`, `FileStorageService` (`LocalFileStorage`), `AccountRequestNotificationService`.
 - `Data/Db.cs`: `SqlConnectionFactory` and `DbInitializer`.
-- `Database/Schema.sql`: embedded resource, run on every startup by `DbInitializer`.
+- `Database/Schema.sql`: embedded resource, run at startup by `DbInitializer` when its hash is not yet in `dbo.AppMigrations`.
 - `Infrastructure/Filters.cs`: `ForcePasswordChangeFilter` (global).
 - `Models/Constants.cs`: roles, statuses, priorities, SLA states, policy names.
 - `_from-old-copy/`: older copy of Views and wwwroot. Reference only, not built.

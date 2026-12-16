@@ -55,7 +55,8 @@ Set these in the IIS site or in the app pool environment variables. Do not put t
    - Keep `App_Data\attachments`. It holds the uploaded files.
    - Keep the server's `appsettings.Production.json`, if there is one.
 3. Start the site.
-   - On startup, `Database/Schema.sql` runs. It only adds missing tables, columns and indexes. It never drops anything.
+   - If `Database/Schema.sql` changed, it runs once at startup. It only adds missing tables, columns and indexes, and recreates two triggers. It never deletes data.
+   - The app pool account needs only `db_datareader` and `db_datawriter`. That is not enough to change the schema. So start the new build once with an account that owns the database, before you start the site.
 4. **Smoke test.** Every check must pass:
    - `GET /health` returns `Healthy` with HTTP 200.
    - Sign in as an admin. The dashboard loads, and its charts show.

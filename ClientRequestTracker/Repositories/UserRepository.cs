@@ -1,5 +1,6 @@
 using ClientRequestTracker.Data;
 using ClientRequestTracker.Models;
+using ClientRequestTracker.Services;
 using ClientRequestTracker.Models.ViewModels;
 using Dapper;
 using Microsoft.Extensions.Caching.Memory;
@@ -36,6 +37,9 @@ namespace ClientRequestTracker.Repositories
         Task SetPasswordAsync(int userId, string hash, bool mustChange);
         Task RecordLoginAsync(int userId);
         Task<UserSecurityInfo?> GetSecurityInfoAsync(int userId);
+        /// <summary>Ends one signed-in session, so a copy of its cookie stops working. Kept in the database, so it survives a restart.</summary>
+        Task EndSessionAsync(string sessionId);
+        Task<bool> IsSessionEndedAsync(string sessionId);
     }
 
     public sealed class UserSecurityInfo
@@ -272,6 +276,27 @@ namespace ClientRequestTracker.Repositories
         {
             await using var con = await _db.OpenAsync();
             return await con.QuerySingleOrDefaultAsync<AppUser>(Select + " WHERE u.Username = @Username;", new { Username = username.Trim() });
+        }
+
+        public async Task EndSessionAsync(string sessionId)
+        {
+            await using var con = await _db.OpenAsync();
+            // A cookie lives at most 14 days, so older rows are no longer needed.
+            await con.ExecuteAsync(@"
+                DELETE FROM dbo.EndedSessions WHERE EndedDate < DATEADD(DAY, -15, SYSUTCDATETIME());
+                IF NOT EXISTS (SELECT 1 FROM dbo.EndedSessions WHERE SessionId = @sessionId)
+                    INSERT INTO dbo.EndedSessions (SessionId) VALUES (@sessionId);", new { sessionId });
+            _cache.Set(AppClaims.EndedSessionKey(sessionId), true, TimeSpan.FromMinutes(1));
+        }
+
+        public async Task<bool> IsSessionEndedAsync(string sessionId)
+        {
+            var key = AppClaims.EndedSessionKey(sessionId);
+            if (_cache.TryGetValue(key, out bool ended)) return ended;
+            await using var con = await _db.OpenAsync();
+            ended = await con.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM dbo.EndedSessions WHERE SessionId = @sessionId", new { sessionId }) > 0;
+            // A sign-out that lands during this read must not be overwritten with "still active".
+            return ended || !_cache.TryGetValue(key, out bool now) ? _cache.Set(key, ended, TimeSpan.FromMinutes(1)) : now;
         }
 
         public async Task<bool> UsernameExistsAsync(string username, int excludeId = 0)

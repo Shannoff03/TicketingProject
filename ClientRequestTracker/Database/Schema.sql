@@ -448,3 +448,12 @@ GO
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ClientRequests_Company' AND object_id = OBJECT_ID('dbo.ClientRequests'))
     CREATE INDEX IX_ClientRequests_Company ON dbo.ClientRequests(CompanyId, IsArchived);
 GO
+
+/* ---------- Ended sessions: cookies that were signed out and must not work again ---------- */
+IF OBJECT_ID('dbo.EndedSessions', 'U') IS NULL
+    CREATE TABLE dbo.EndedSessions
+    (
+        SessionId VARCHAR(32)  NOT NULL CONSTRAINT PK_EndedSessions PRIMARY KEY,
+        EndedDate DATETIME2(0) NOT NULL CONSTRAINT DF_EndedSessions_EndedDate DEFAULT (SYSUTCDATETIME())
+    );
+GO

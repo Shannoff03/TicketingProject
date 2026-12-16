@@ -186,7 +186,10 @@ namespace ClientRequestTracker.Controllers
             }
 
             var logName = Text.OneLine(model.Username);
-            var failKey = $"login:failed:{HttpContext.Connection.RemoteIpAddress}:{model.Username.Trim().ToLowerInvariant()}";
+            var user = await _users.GetByUsernameAsync(model.Username);
+            // Counted per account, not per spelling: SQL Server also matches other forms of a name, such as full-width letters.
+            var account = user?.Id.ToString() ?? "unknown:" + model.Username.Trim().ToLowerInvariant();
+            var failKey = $"login:failed:{HttpContext.Connection.RemoteIpAddress}:{account}";
             if (_cache.TryGetValue(failKey, out int failures) && failures >= MaxFailedSignIns)
             {
                 _logger.LogWarning("Sign-in blocked for {Username} from {Ip}: too many failures.", logName, HttpContext.Connection.RemoteIpAddress);
@@ -194,7 +197,6 @@ namespace ClientRequestTracker.Controllers
                 return View(model);
             }
 
-            var user = await _users.GetByUsernameAsync(model.Username);
             if (user == null || !user.CanSignIn)
             {
                 _hasher.VerifyHashedPassword(new AppUser(), TimingDummyHash, model.Password ?? string.Empty);
@@ -327,7 +329,7 @@ namespace ClientRequestTracker.Controllers
         {
             // Deleting the cookie does not stop a copy of it. 14 days is the longest life of a cookie.
             var sessionId = User.FindFirstValue(AppClaims.SessionId);
-            if (sessionId != null) _cache.Set(AppClaims.EndedSessionKey(sessionId), true, TimeSpan.FromDays(14));
+            if (sessionId != null) await _users.EndSessionAsync(sessionId);
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction(nameof(Login));
         }
