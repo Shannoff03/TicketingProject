@@ -42,7 +42,7 @@
 .sla-app .sla-steps button[aria-current="step"] b { color: var(--teal-dd); }
 
 /* Step on the left, document on the right */
-.sla-app .sla-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
+.sla-app .sla-main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(380px, 32vw, 580px); gap: 24px; align-items: start; }
 .sla-app .sla-panel { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 28px 32px 24px; }
 .sla-app .sla-panel h2 { font: 600 20px/1.25 var(--display); margin: 0 0 4px; color: var(--ink); }
 .sla-app .sla-panel h2:focus { outline: none; }
@@ -136,12 +136,23 @@
 
 /* Document preview: the real filled .docx drawn by docx-preview, scaled to the column by fitPaper().
    top: 116px clears the layout's sticky navbar. */
-.sla-app .paper-col { position: sticky; top: 116px; }
-.sla-app .paper-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
-.sla-app .paper-head b { font: 600 14px var(--display); }
-.sla-app .paper-head small { color: var(--muted); flex: 1; }
-.sla-app .paper-head .sbtn.link { font-size: 13px; }
-.sla-app .paper { position: relative; background: #e5e9ee; border: 1px solid #d5dde6; border-radius: 4px; height: calc(100vh - 172px); min-height: 420px; overflow: auto; }
+.sla-app .paper-col { position: sticky; top: 116px; display: flex; flex-direction: column; height: calc(100vh - 132px); min-height: 480px;
+  background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+/* Two rows: title and size button, then status and the wording switch. The larger view has room for one row. */
+.sla-app .paper-head { display: grid; grid-template: "title size" auto "state edit" auto / minmax(0, 1fr) auto; align-items: center; gap: 10px 12px; padding: 14px 16px 12px; border-bottom: 1px solid var(--line); }
+.sla-app .paper-head b { grid-area: title; font: 600 16px/1.3 var(--display); color: var(--ink); }
+.sla-app .paper-head small { grid-area: state; justify-self: start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 500; line-height: 22px; padding: 0 10px; border-radius: 11px; background: #f1f5f9; color: var(--ink-2); }
+.sla-app .paper-head small:empty { visibility: hidden; }
+.sla-app .paper-head small[data-kind="todo"] { background: var(--tbc-bg); color: var(--tbc); }
+.sla-app .paper-head small[data-kind="done"] { background: #dcfce7; color: var(--ok); }
+.sla-app .paper-head small[data-kind="field"] { background: var(--teal-soft); color: var(--teal-dd); }
+.sla-app .paper-head .edit-toggle { grid-area: edit; justify-self: end; }
+.sla-app #btnPaperSize { grid-area: size; justify-self: end; background: var(--teal-soft); border-color: transparent; color: var(--teal-dd); }
+.sla-app #btnPaperSize:hover { background: var(--teal); color: #fff; }
+.sla-app .paper-col .i-smaller, .sla-app .paper-col.big .i-larger { display: none; }
+.sla-app .paper-col.big .i-smaller { display: block; }
+.sla-app .paper { position: relative; flex: 1; min-height: 0; background: #e9edf2; overflow: auto; scrollbar-width: thin; scrollbar-color: #b6c2cf transparent; }
 .sla-app .paper-msg { margin: 0; padding: 24px; color: var(--ink-2); }
 /* Override docx-preview's grey wrapper padding; its own rules are single-class, so these win. */
 .sla-app .paper .sla-docx-wrapper { background: transparent; padding: 16px; }
@@ -189,7 +200,7 @@
 
 /* Edit wording */
 .sla-app .edit-toggle { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: var(--ink-2); cursor: pointer; white-space: nowrap; }
-.sla-app .edit-toggle .switch { width: 34px; height: 20px; }
+.sla-app .edit-toggle .switch { width: 34px; height: 20px; margin-top: 0; }
 .sla-app .edit-toggle .switch span::after { width: 14px; height: 14px; }
 .sla-app .edit-toggle .switch input:checked + span::after { transform: translateX(14px); }
 .sla-app .paper.editing p[data-pid] { cursor: text; outline: 1px dashed transparent; outline-offset: 2px; border-radius: 2px; }
@@ -210,8 +221,8 @@
 .sla-app .change-list li.stale b { color: #b91c1c; font-weight: 600; }
 
 /* Larger view: the same preview, pinned over the page. */
-.sla-app .paper-col.big { position: fixed; top: 16px; right: 16px; bottom: 16px; left: 16px; z-index: 1060; background: #fff; border-radius: 12px; padding: 16px 20px 20px; display: flex; flex-direction: column; }
-.sla-app .paper-col.big .paper { flex: 1; height: auto; }
+.sla-app .paper-col.big { position: fixed; top: 16px; right: 16px; bottom: 16px; left: 16px; z-index: 1060; height: auto; min-height: 0; }
+.sla-app .paper-col.big .paper-head { grid-template: "title state edit size" auto / auto minmax(0, 1fr) auto auto; gap: 12px 20px; padding: 12px 20px; }
 
 /* FMS Tech team drawer. visibility: hidden keeps its fields out of the tab order while closed. */
 .sla-app .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: #fff; box-shadow: -20px 0 40px -20px rgba(15, 23, 42, .35);
@@ -230,8 +241,7 @@
   /* minmax(0, 1fr): a plain 1fr grows to the preview page width (about 800px) and the page scrolls sideways on phones. */
   .sla-app .sla-main { grid-template-columns: minmax(0, 1fr); }
   .sla-app .sla-panel, .sla-app .paper-col { min-width: 0; }
-  .sla-app .paper-col { position: static; }
-  .sla-app .paper { height: 560px; }
+  .sla-app .paper-col:not(.big) { position: static; height: 640px; }
 }
 @media (max-width: 680px) {
   .sla-app .sla-wrap { padding: 0 0 32px; }
@@ -240,6 +250,8 @@
   .sla-app .svc-grid > .trow:nth-child(odd) { border-right: 0; }
   .sla-app .svc-grid > .trow:nth-child(2) { border-top: 1px solid var(--line); }
   .sla-app .sla-steps button small { display: none; }
+  .sla-app .paper-col.big { inset: 8px; }
+  .sla-app .paper-col.big .paper-head { grid-template: "title size" auto "state edit" auto / minmax(0, 1fr) auto; gap: 10px 12px; padding: 12px 14px; }
   .sla-app .sla-steps button b { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .sla-app *, .sla-app .drawer { transition: none !important; } }

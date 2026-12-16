@@ -35,6 +35,7 @@
 /* Base resets & typography */
 html {
     font-size: 14px;
+    cursor: default; /* arrow over text, which can still be selected; links, buttons and text boxes keep their own cursor */
     scroll-behavior: smooth;
 }
 
@@ -605,6 +606,34 @@ main [id], main a, main button, main input, main select, main textarea { scroll-
 /* =====================================================================
    View Tabs & Filter Bar
    ===================================================================== */
+/* One filter bar for every list: a long search box, equal dropdowns, then the buttons. It always fills the full width.
+   Wide screens use one row. Narrower ones use a grid whose rows come out full: 4 columns, or 3 when there are 7 fields. */
+.filter-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: end; }
+.filter-bar:has(> :nth-child(8)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.filter-bar > div:first-child { grid-column: span 2; }
+.filter-bar > .filter-actions { grid-column-end: -1; }
+.filter-bar > div { min-width: 0; }
+.filter-bar .form-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--fms-text-secondary); white-space: nowrap; }
+.filter-bar .form-control, .filter-bar .form-select { width: 100%; height: 38px; padding-top: 0; padding-bottom: 0; font-size: 14px; line-height: 36px; text-overflow: ellipsis; }
+.filter-bar .form-select { padding-left: 12px; }
+.filter-search { position: relative; }
+.filter-search i { position: absolute; left: 12px; top: 0; line-height: 38px; font-size: 14px; color: var(--fms-text-muted); pointer-events: none; }
+.filter-search .form-control { padding-left: 34px; }
+.filter-actions { display: flex; gap: 8px; }
+.filter-actions .btn { height: 38px; padding: 0 14px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; }
+.filter-actions .btn[type="submit"] { flex: 1; }
+@media (max-width: 575.98px) {
+    .filter-bar, .filter-bar:has(> :nth-child(8)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .filter-bar > div:first-child, .filter-bar > .filter-actions { grid-column: 1 / -1; }
+}
+.filter-bar > div { flex: 1 1 0; }
+.filter-bar > div:first-child { flex-grow: 2.2; }
+.filter-bar > .filter-actions { flex: 0 0 150px; }
+@media (min-width: 576px) { .filter-bar:not(:has(> :nth-child(3))) { display: flex; } }
+@media (min-width: 992px) { .filter-bar:not(:has(> :nth-child(5))) { display: flex; } }
+@media (min-width: 1200px) { .filter-bar:not(:has(> :nth-child(8))) { display: flex; } }
+@media (min-width: 1400px) { .filter-bar { display: flex; } }
+
 .fms-view-tabs {
     display: flex;
     align-items: center;

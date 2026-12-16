@@ -92,38 +92,29 @@
 
     <div class="fms-card mb-4">
         <div class="p-3">
-            <div class="d-flex align-items-center justify-content-between mb-3">
-                <div class="d-flex align-items-center gap-2">
-                    @if (activeFilterCount > 0)
-                    {
-                        <span class="badge bg-primary rounded-pill">@activeFilterCount active filter@(activeFilterCount > 1 ? "s" : "")</span>
-                    }
+            @if (activeFilterCount > 0)
+            {
+                <div class="mb-3">
+                    <span class="badge bg-primary rounded-pill">@activeFilterCount active filter@(activeFilterCount > 1 ? "s" : "")</span>
                 </div>
-                <div class="small text-muted">
-                    Showing <strong class="text-dark">@Model.Count</strong> registered user@(Model.Count != 1 ? "s" : "")
-                </div>
-            </div>
+            }
 
             <form asp-action="Index" method="get">
                 <input type="hidden" name="sortBy" value="@currentSort" />
-                <div class="row g-2 align-items-end">
+                <div class="filter-bar">
                     <!-- Column: User / Username / Email -->
-                    <div class="col-12 col-md-6 col-lg-3">
-                        <label class="form-label small fw-semibold text-muted mb-1">
-                            <i class="bi bi-person me-1"></i>Search User / Email
-                        </label>
-                        <div class="input-group input-group-sm">
-                            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, username, email@(isAdmin ? ", company" : "")..." />
+                    <div>
+                        <label class="form-label" for="f-search">Search</label>
+                        <div class="filter-search">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                            <input type="text" id="f-search" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, email@(isAdmin ? ", company" : "")..." />
                         </div>
                     </div>
 
                     <!-- Column: Role & Permissions -->
-                    <div class="col-6 col-md-3 col-lg-2">
-                        <label class="form-label small fw-semibold text-muted mb-1">
-                            <i class="bi bi-shield-check me-1"></i>Role & Permission
-                        </label>
-                        <select name="role" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-role">Role</label>
+                        <select id="f-role" name="role" class="form-select">
                             <option value="">@(isAdmin ? "All Roles" : "All Team Roles")</option>
                             @if (isAdmin)
                             {
@@ -141,11 +132,9 @@
                     </div>
 
                     <!-- Column: Team / Department -->
-                    <div class="col-6 col-md-3 col-lg-2">
-                        <label class="form-label small fw-semibold text-muted mb-1">
-                            <i class="bi bi-diagram-3 me-1"></i>Department / Team
-                        </label>
-                        <select name="teamId" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-teamId">Team</label>
+                        <select id="f-teamId" name="teamId" class="form-select">
                             <option value="">All Teams</option>
                             <option value="-1" selected="@(selectedTeamId == -1)">-- No Team Assigned --</option>
                             @foreach (var t in teams)
@@ -158,11 +147,9 @@
                     <!-- Column: Reporting Manager -->
                     @if (isAdmin)
                     {
-                        <div class="col-6 col-md-3 col-lg-2">
-                            <label class="form-label small fw-semibold text-muted mb-1">
-                                <i class="bi bi-person-badge me-1"></i>Reporting Manager
-                            </label>
-                            <select name="managerId" class="form-select form-select-sm">
+                        <div>
+                            <label class="form-label" for="f-managerId">Manager</label>
+                            <select id="f-managerId" name="managerId" class="form-select">
                                 <option value="">All Managers</option>
                                 <option value="-1" selected="@(selectedManagerId == -1)">-- Independent / No Manager --</option>
                                 @foreach (var m in managers)
@@ -174,11 +161,9 @@
                     }
 
                     <!-- Column: Account Status -->
-                    <div class="col-6 col-md-3 col-lg-1">
-                        <label class="form-label small fw-semibold text-muted mb-1">
-                            <i class="bi bi-toggle-on me-1"></i>Status
-                        </label>
-                        <select name="status" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-status">Status</label>
+                        <select id="f-status" name="status" class="form-select">
                             <option value="">All</option>
                             <option value="active" selected="@(selectedStatus == "active")">Active</option>
                             <option value="inactive" selected="@(selectedStatus == "inactive" || selectedStatus == "deactivated")">Inactive</option>
@@ -186,11 +171,9 @@
                     </div>
 
                     <!-- Column: Open Tickets -->
-                    <div class="col-6 col-md-3 col-lg-1">
-                        <label class="form-label small fw-semibold text-muted mb-1">
-                            <i class="bi bi-ticket-perforated me-1"></i>Tickets
-                        </label>
-                        <select name="tickets" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-tickets">Tickets</label>
+                        <select id="f-tickets" name="tickets" class="form-select">
                             <option value="">All</option>
                             <option value="open" selected="@(selectedTickets == "open")">Has Open</option>
                             <option value="none" selected="@(selectedTickets == "none")">0 Tickets</option>
@@ -198,11 +181,9 @@
                     </div>
 
                     <!-- Column: Last Active -->
-                    <div class="col-6 col-md-3 col-lg-1">
-                        <label class="form-label small fw-semibold text-muted mb-1">
-                            <i class="bi bi-clock-history me-1"></i>Active
-                        </label>
-                        <select name="activity" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-activity">Last Active</label>
+                        <select id="f-activity" name="activity" class="form-select">
                             <option value="">All</option>
                             <option value="active_30d" selected="@(selectedActivity == "active_30d")">&lt; 30d</option>
                             <option value="never" selected="@(selectedActivity == "never")">Never</option>
@@ -210,15 +191,11 @@
                     </div>
 
                     <!-- Action Buttons -->
-                    <div class="col-12 col-md-6 col-lg-auto d-flex gap-2 ms-auto">
-                        <button type="submit" class="btn btn-fms-primary btn-sm px-3 fw-semibold flex-grow-1 flex-md-grow-0">
-                            <i class="bi bi-funnel-fill me-1"></i> Apply Filters
-                        </button>
+                    <div class="filter-actions">
+                        <button type="submit" class="btn btn-fms-primary">Filter</button>
                         @if (activeFilterCount > 0 || !string.IsNullOrEmpty(currentSort))
                         {
-                            <a asp-action="Index" class="btn btn-fms-secondary btn-sm px-2" title="Reset all filters and sorting">
-                                <i class="bi bi-arrow-counterclockwise me-1"></i> Reset
-                            </a>
+                            <a asp-action="Index" class="btn btn-fms-secondary" title="Clear filters" aria-label="Clear filters"><i class="bi bi-x-lg"></i></a>
                         }
                     </div>
                 </div>

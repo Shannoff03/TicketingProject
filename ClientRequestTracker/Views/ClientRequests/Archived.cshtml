@@ -17,18 +17,18 @@
 <div class="fms-card mb-4">
     <div class="p-3">
         <form asp-action="Archived" method="get">
-            <div class="row g-2 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label small">Search Archive</label>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                        <input type="text" name="search" value="@q.Search" class="form-control" placeholder="Code, client, subject..." />
+            <div class="filter-bar">
+                <div>
+                    <label class="form-label" for="f-search">Search</label>
+                    <div class="filter-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="text" id="f-search" name="search" value="@q.Search" class="form-control" placeholder="Code, client, title..." />
                     </div>
                 </div>
 
-                <div class="col-6 col-md-3">
-                    <label class="form-label small">Request Type</label>
-                    <select name="requestType" class="form-select form-select-sm">
+                <div>
+                    <label class="form-label" for="f-requestType">Type</label>
+                    <select id="f-requestType" name="requestType" class="form-select">
                         <option value="">All Types</option>
                         @foreach (var t in TicketTypes.All)
                         {
@@ -37,9 +37,9 @@
                     </select>
                 </div>
 
-                <div class="col-6 col-md-3">
-                    <label class="form-label small">Priority</label>
-                    <select name="priority" class="form-select form-select-sm">
+                <div>
+                    <label class="form-label" for="f-priority">Priority</label>
+                    <select id="f-priority" name="priority" class="form-select">
                         <option value="">All Priorities</option>
                         @foreach (var p in TicketPriority.All)
                         {
@@ -48,11 +48,11 @@
                     </select>
                 </div>
 
-                <div class="col-12 col-md-2 d-flex gap-1">
-                    <button type="submit" class="btn btn-fms-primary btn-sm w-100 justify-content-center">Filter</button>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-fms-primary">Filter</button>
                     @if (!string.IsNullOrEmpty(q.Search) || !string.IsNullOrEmpty(q.RequestType) || !string.IsNullOrEmpty(q.Priority))
                     {
-                        <a asp-action="Archived" class="btn btn-fms-secondary btn-sm"><i class="bi bi-x-lg"></i></a>
+                        <a asp-action="Archived" class="btn btn-fms-secondary" title="Clear filters" aria-label="Clear filters"><i class="bi bi-x-lg"></i></a>
                     }
                 </div>
             </div>

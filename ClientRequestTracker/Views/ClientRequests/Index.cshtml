@@ -82,20 +82,20 @@
             <input type="hidden" name="sort" value="@q.Sort" />
             <input type="hidden" name="dir" value="@q.Dir" />
 
-            <div class="row g-2 align-items-end">
+            <div class="filter-bar">
                 <!-- Search text -->
-                <div class="col-md-3">
-                    <label class="form-label small">Search</label>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                        <input type="text" name="search" value="@q.Search" class="form-control" placeholder="Code, client, title..." />
+                <div>
+                    <label class="form-label" for="f-search">Search</label>
+                    <div class="filter-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="text" id="f-search" name="search" value="@q.Search" class="form-control" placeholder="Code, client, title..." />
                     </div>
                 </div>
 
                 <!-- Status -->
-                <div class="col-6 col-md-2">
-                    <label class="form-label small">Status</label>
-                    <select name="status" class="form-select form-select-sm">
+                <div>
+                    <label class="form-label" for="f-status">Status</label>
+                    <select id="f-status" name="status" class="form-select">
                         <option value="">All Statuses</option>
                         @foreach (var s in TicketStatus.All)
                         {
@@ -105,9 +105,9 @@
                 </div>
 
                 <!-- Priority -->
-                <div class="col-6 col-md-2">
-                    <label class="form-label small">Priority</label>
-                    <select name="priority" class="form-select form-select-sm">
+                <div>
+                    <label class="form-label" for="f-priority">Priority</label>
+                    <select id="f-priority" name="priority" class="form-select">
                         <option value="">All Priorities</option>
                         @foreach (var p in TicketPriority.All)
                         {
@@ -117,9 +117,9 @@
                 </div>
 
                 <!-- Type -->
-                <div class="col-6 col-md-2">
-                    <label class="form-label small">Type</label>
-                    <select name="requestType" class="form-select form-select-sm">
+                <div>
+                    <label class="form-label" for="f-requestType">Type</label>
+                    <select id="f-requestType" name="requestType" class="form-select">
                         <option value="">All Types</option>
                         @foreach (var t in TicketTypes.All)
                         {
@@ -131,9 +131,9 @@
                 <!-- Assignee -->
                 @if (CurrentUser.CanManage)
                 {
-                    <div class="col-6 col-md-2">
-                        <label class="form-label small">Assignee</label>
-                        <select name="assigneeId" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-assigneeId">Assignee</label>
+                        <select id="f-assigneeId" name="assigneeId" class="form-select">
                             <option value="">All Assignees</option>
                             <option value="-1" selected="@(q.AssigneeId == -1)">-- Unassigned --</option>
                             @foreach (var a in Model.Assignees)
@@ -147,9 +147,9 @@
                 <!-- Company -->
                 @if (Model.Companies.Count > 0)
                 {
-                    <div class="col-6 col-md-2">
-                        <label class="form-label small">Company</label>
-                        <select name="companyId" class="form-select form-select-sm">
+                    <div>
+                        <label class="form-label" for="f-companyId">Company</label>
+                        <select id="f-companyId" name="companyId" class="form-select">
                             <option value="">All Companies</option>
                             @foreach (var c in Model.Companies)
                             {
@@ -160,15 +160,11 @@
                 }
 
                 <!-- Actions -->
-                <div class="col-12 col-md-1 d-flex gap-1">
-                    <button type="submit" class="btn btn-fms-primary btn-sm w-100 justify-content-center" title="Apply filter">
-                        Filter
-                    </button>
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-fms-primary">Filter</button>
                     @if (q.HasAdvancedFilters || !string.IsNullOrEmpty(q.Search))
                     {
-                        <a asp-action="Index" asp-route-view="@q.View" class="btn btn-fms-secondary btn-sm" title="Clear filter">
-                            <i class="bi bi-x-lg"></i>
-                        </a>
+                        <a asp-action="Index" asp-route-view="@q.View" class="btn btn-fms-secondary" title="Clear filters" aria-label="Clear filters"><i class="bi bi-x-lg"></i></a>
                     }
                 </div>
             </div>

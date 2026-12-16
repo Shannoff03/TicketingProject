@@ -22,11 +22,23 @@
     }
 </div>
 
-<form asp-action="Index" method="get" class="mb-3">
+<form asp-action="Index" method="get" class="fms-card p-3 mb-4">
     <input type="hidden" name="view" value="@q.View" />
-    <div class="input-group" style="max-width: 420px;">
-        <input type="search" name="search" value="@q.Search" class="form-control" placeholder="Search by ticket number or title" aria-label="Search tickets" />
-        <button type="submit" class="btn btn-fms-secondary"><i class="bi bi-search"></i> Search</button>
+    <div class="filter-bar">
+        <div>
+            <label class="form-label" for="f-search">Search</label>
+            <div class="filter-search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="text" id="f-search" name="search" value="@q.Search" class="form-control" placeholder="Number or title..." />
+            </div>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-fms-primary">Filter</button>
+            @if (!string.IsNullOrEmpty(q.Search))
+            {
+                <a asp-action="Index" asp-route-view="@q.View" class="btn btn-fms-secondary" title="Clear filters" aria-label="Clear filters"><i class="bi bi-x-lg"></i></a>
+            }
+        </div>
     </div>
 </form>
 

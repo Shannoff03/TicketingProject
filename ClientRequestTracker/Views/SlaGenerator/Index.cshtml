@@ -57,7 +57,11 @@
                     <label class="edit-toggle" title="Change the contract wording for this client">
                         <span class="switch"><input type="checkbox" id="editWording"><span></span></span> Edit wording
                     </label>
-                    <button type="button" class="sbtn link" id="btnPaperSize">Larger view</button>
+                    <button type="button" class="sbtn sm" id="btnPaperSize">
+                        <svg class="i-larger" aria-hidden="true" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" /></svg>
+                        <svg class="i-smaller" aria-hidden="true" viewBox="0 0 16 16"><path d="M13 7H9V3M9 7l4.5-4.5M3 9h4v4M7 9l-4.5 4.5" /></svg>
+                        <span>Larger view</span>
+                    </button>
                 </div>
                 @* The real document, filled the same way as the download. See renderPreview in sla-generator.js. *@
                 <div class="paper" id="paper"><p class="paper-msg">Loading the document…</p></div>

@@ -92,13 +92,16 @@ namespace ClientRequestTracker.Repositories
         public async Task SetSettingAsync(string key, string value, int userId)
         {
             await using var con = await _db.OpenAsync();
+            // The transaction holds the key lock until the INSERT, so two first saves at once cannot collide.
+            await using var tx = await con.BeginTransactionAsync();
             await con.ExecuteAsync(@"
                 UPDATE dbo.SlaSettings WITH (UPDLOCK, HOLDLOCK)
                 SET Value = @value, UpdatedByUserId = @userId, UpdatedDate = SYSDATETIME()
                 WHERE SettingKey = @key;
                 IF @@ROWCOUNT = 0
                     INSERT INTO dbo.SlaSettings (SettingKey, Value, UpdatedByUserId) VALUES (@key, @value, @userId);",
-                new { key, value, userId });
+                new { key, value, userId }, tx);
+            await tx.CommitAsync();
         }
 
         public async Task<IReadOnlyList<SlaClientSummary>> GetClientsAsync()
@@ -121,7 +124,9 @@ namespace ClientRequestTracker.Repositories
         public async Task<int> SaveClientAsync(string clientName, string shortName, string dataJson, int userId)
         {
             await using var con = await _db.OpenAsync();
-            return await con.ExecuteScalarAsync<int>(@"
+            // The transaction holds the key lock until the INSERT, so two first saves at once cannot collide.
+            await using var tx = await con.BeginTransactionAsync();
+            var id = await con.ExecuteScalarAsync<int>(@"
                 DECLARE @id INT;
                 UPDATE dbo.SlaClients WITH (UPDLOCK, HOLDLOCK)
                 SET @id = Id, ShortName = @shortName, DataJson = @dataJson,
@@ -134,7 +139,9 @@ namespace ClientRequestTracker.Repositories
                     SET @id = CAST(SCOPE_IDENTITY() AS INT);
                 END
                 SELECT @id;",
-                new { clientName, shortName, dataJson, userId });
+                new { clientName, shortName, dataJson, userId }, tx);
+            await tx.CommitAsync();
+            return id;
         }
 
         public async Task DeleteClientAsync(int id)

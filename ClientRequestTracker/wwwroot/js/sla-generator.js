@@ -293,6 +293,9 @@ function shortDate(v) { if (!v) return ''; const [y, m, d] = v.split('-'); retur
 const STEP_HEADING = { contacts: 'Parties and Term', coverage: 'Software Covered', terms: 'Service Level Targets' };
 let previewSeq = 0, previewTimer = null, previewKey = null, previewShown = false;
 
+// The small label under the preview title. kind sets its colour: todo, done or field.
+function setPaperState(text, kind = '') { const s = $('#paperState'); s.textContent = text; s.dataset.kind = kind; }
+
 function schedulePreview(delay = 400) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, delay); }
 
 async function renderPreview() {
@@ -302,7 +305,7 @@ async function renderPreview() {
   if (key === previewKey) return;
   const seq = ++previewSeq;
   const paper = $('#paper');
-  $('#paperState').textContent = 'Updating…';
+  setPaperState('Updating…');
   try {
     const zip = await buildDocx(true);
     const buf = await zip.generateAsync({ type: 'arraybuffer', compression: 'STORE' });
@@ -338,7 +341,7 @@ async function renderPreview() {
     if (seq !== previewSeq) return;
     console.error(err);
     previewKey = null;
-    $('#paperState').textContent = '';
+    setPaperState('');
     paper.innerHTML = `<p class="paper-msg">The preview could not be shown: ${esc(err.message)}. Reload the page to try again.</p>`;
   }
 }
@@ -434,9 +437,8 @@ function showField(k, scroll) {
   const tags = new Set(activeKey ? tagsFor(activeKey) : []);
   const hits = [...paper.querySelectorAll('.sla-f')].filter((e) => tags.has(e.dataset.tag));
   hits.forEach((e) => e.classList.add('hit'));
-  const state = $('#paperState');
-  if (hits.length) state.textContent = `${F[activeKey].label}: ${hits.length} place${hits.length > 1 ? 's' : ''}`;
-  else state.textContent = tbcCount ? `${tbcCount} TBC` : 'No TBC';
+  if (hits.length) setPaperState(`${F[activeKey].label}: ${hits.length} place${hits.length > 1 ? 's' : ''}`, 'field');
+  else setPaperState(tbcCount ? `${tbcCount} still TBC` : 'Nothing left to fill in', tbcCount ? 'todo' : 'done');
   if (scroll && hits.length) {
     const t = hits.find((e) => e.closest('article')) || hits[0];
     const top = paper.scrollTop + t.getBoundingClientRect().top - paper.getBoundingClientRect().top - paper.clientHeight / 3;
@@ -579,7 +581,7 @@ function togglePaperSize(big) {
   big = big ?? !col.classList.contains('big');
   col.classList.toggle('big', big);
   $('#scrim').classList.toggle('open', big);
-  $('#btnPaperSize').textContent = big ? 'Close larger view' : 'Larger view';
+  $('#btnPaperSize span').textContent = big ? 'Smaller view' : 'Larger view';
   if (!big && editing) { const a = document.activeElement; if (a && a.closest && a.closest('#paper')) a.blur(); setEditing(false); }
   fitPaper(); scrollPaper();
 }
