@@ -8,7 +8,11 @@
     'Review and Amendments', 'Approval and Signatures'];
   const MARK = (s) => '<w:p><w:r><w:t>{{' + s + 'credits}}</w:t></w:r></w:p>';
 
-  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  // Word refuses a file that holds control characters or half a surrogate pair, for example from pasted text.
+  // U+E000 to U+E004 are the preview's own markers (see buildDocx in sla-generator.js).
+  const clean = (s) => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uE000-\uE004\uFFFE\uFFFF]/g, '')
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '');
+  const esc = (s) => clean(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   // P2 targets run in business hours, so "8 hours" reads "8 business hours" in the escalation matrix.
   const biz = (v) => (/business/i.test(v) ? v : v.replace(/\b(hours?)\s*$/i, 'business $1'));
@@ -93,7 +97,7 @@
     return { zip, missing: [...missing] };
   }
 
-  const api = { fill, derive };
+  const api = { fill, derive, clean };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.SLAFill = api;
 })(typeof window !== 'undefined' ? window : globalThis);

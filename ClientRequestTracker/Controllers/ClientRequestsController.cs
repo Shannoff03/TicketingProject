@@ -3,7 +3,6 @@ using ClientRequestTracker.Models;
 using ClientRequestTracker.Models.ViewModels;
 using ClientRequestTracker.Repositories;
 using ClientRequestTracker.Services;
-using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -15,6 +14,7 @@ namespace ClientRequestTracker.Controllers
         private readonly ITicketRepository _tickets;
         private readonly IUserRepository _users;
         private readonly ITeamRepository _teams;
+        private readonly ICompanyRepository _companies;
         private readonly ISlaService _sla;
         private readonly IFileStorage _storage;
         private readonly ICurrentUser _currentUser;
@@ -24,6 +24,7 @@ namespace ClientRequestTracker.Controllers
             ITicketRepository tickets,
             IUserRepository users,
             ITeamRepository teams,
+            ICompanyRepository companies,
             ISlaService sla,
             IFileStorage storage,
             ICurrentUser currentUser,
@@ -32,6 +33,7 @@ namespace ClientRequestTracker.Controllers
             _tickets = tickets;
             _users = users;
             _teams = teams;
+            _companies = companies;
             _sla = sla;
             _storage = storage;
             _currentUser = currentUser;
@@ -60,6 +62,7 @@ namespace ClientRequestTracker.Controllers
                 Query = query,
                 Assignees = assignees,
                 Teams = teams,
+                Companies = await _companies.GetAllAsync(),
                 ViewCounts = counts
             };
 
@@ -119,7 +122,8 @@ namespace ClientRequestTracker.Controllers
                 Status = TicketStatus.Open,
                 CanAssign = _currentUser.CanManage,
                 AssigneeOptions = await BuildAssigneeOptionsAsync(),
-                TeamOptions = await BuildTeamOptionsAsync()
+                TeamOptions = await BuildTeamOptionsAsync(),
+                CompanyOptions = await BuildCompanyOptionsAsync()
             };
 
             return View(vm);
@@ -128,6 +132,7 @@ namespace ClientRequestTracker.Controllers
         [Authorize(Policy = Policies.WorkTickets)]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(AttachmentOptions.MaxUploadRequestBytes)]
         public async Task<IActionResult> Create(TicketFormViewModel model)
         {
             // The assignee field is shown only to managers; ignore it from anyone else.
@@ -140,10 +145,21 @@ namespace ClientRequestTracker.Controllers
                     ModelState.AddModelError(nameof(model.AssignedToUserId), "Choose an active user who can work tickets.");
             }
 
+            var company = await ResolveClientAsync(model);
+            await CheckChoicesAsync(model);
+
+            // Check every file before saving, so a ticket is never created with files silently missing.
+            var files = model.Files ?? new List<IFormFile>();
+            if (files.Count > TicketFormViewModel.MaxFiles)
+                ModelState.AddModelError(string.Empty, $"Attach at most {TicketFormViewModel.MaxFiles} files.");
+            foreach (var error in files.Select(_storage.Validate).OfType<string>())
+                ModelState.AddModelError(string.Empty, error);
+
             if (!ModelState.IsValid)
             {
                 model.AssigneeOptions = await BuildAssigneeOptionsAsync(model.AssignedToUserId);
                 model.TeamOptions = await BuildTeamOptionsAsync(model.TeamId);
+                model.CompanyOptions = await BuildCompanyOptionsAsync(model.CompanyId);
                 model.CanAssign = _currentUser.CanManage;
                 return View(model);
             }
@@ -157,7 +173,8 @@ namespace ClientRequestTracker.Controllers
 
             var ticket = new ClientRequest
             {
-                ClientName = model.ClientName.Trim(),
+                ClientName = model.ClientName!.Trim(),
+                CompanyId = company?.Id,
                 Title = model.Title.Trim(),
                 RequestType = model.RequestType,
                 Priority = model.Priority,
@@ -169,7 +186,7 @@ namespace ClientRequestTracker.Controllers
                 AssignedToUserId = model.AssignedToUserId,
                 AssignedTo = assigneeName,
                 TeamId = model.TeamId,
-                CreatedBy = _currentUser.FullName,
+                CreatedBy = Text.Truncate(_currentUser.FullName, 99),
                 CreatedByUserId = _currentUser.Id,
                 RequestDate = now
             };
@@ -177,25 +194,7 @@ namespace ClientRequestTracker.Controllers
             var newId = await _tickets.CreateAsync(ticket, _currentUser.Id);
 
             // Process uploaded files if any
-            if (model.Files != null && model.Files.Count > 0)
-            {
-                foreach (var file in model.Files)
-                {
-                    var error = _storage.Validate(file);
-                    if (error != null) continue;
-
-                    var storedName = await _storage.SaveAsync(newId, file);
-                    await _tickets.AddAttachmentAsync(new RequestAttachment
-                    {
-                        RequestId = newId,
-                        FileName = Path.GetFileName(file.FileName),
-                        StoredFileName = storedName,
-                        ContentType = file.ContentType ?? "application/octet-stream",
-                        SizeBytes = file.Length,
-                        UploadedByUserId = _currentUser.Id
-                    });
-                }
-            }
+            foreach (var file in files) await SaveFileAsync(newId, file);
 
             TempData["SuccessMessage"] = $"Ticket created successfully! Ref: REQ-{newId:D5}";
             return RedirectToAction(nameof(Details), new { id = newId });
@@ -221,6 +220,9 @@ namespace ClientRequestTracker.Controllers
                 Id = ticket.Id,
                 RequestCode = ticket.RequestCode,
                 ClientName = ticket.ClientName,
+                CompanyId = ticket.CompanyId,
+                CanChangeCompany = _currentUser.CanManage,
+                CompanyOptions = await BuildCompanyOptionsAsync(ticket.CompanyId),
                 Title = ticket.Title,
                 RequestType = ticket.RequestType,
                 Priority = ticket.Priority,
@@ -260,9 +262,14 @@ namespace ClientRequestTracker.Controllers
                     ModelState.AddModelError(nameof(model.AssignedToUserId), "Choose an active user who can work tickets.");
             }
 
+            var company = await ResolveClientAsync(model, existing);
+            await CheckChoicesAsync(model, existing);
+
             if (!ModelState.IsValid)
             {
                 model.RequestCode = existing.RequestCode;
+                model.CanChangeCompany = _currentUser.CanManage;
+                model.CompanyOptions = await BuildCompanyOptionsAsync(model.CompanyId);
                 model.AssigneeOptions = await BuildAssigneeOptionsAsync(model.AssignedToUserId);
                 model.TeamOptions = await BuildTeamOptionsAsync(model.TeamId);
                 model.CanAssign = _currentUser.CanManage;
@@ -295,7 +302,9 @@ namespace ClientRequestTracker.Controllers
             var updated = new ClientRequest
             {
                 Id = existing.Id,
-                ClientName = model.ClientName.Trim(),
+                ClientName = model.ClientName!.Trim(),
+                CompanyId = company?.Id,
+                CompanyName = company?.Name,
                 Title = model.Title.Trim(),
                 RequestType = model.RequestType,
                 Priority = model.Priority,
@@ -352,11 +361,16 @@ namespace ClientRequestTracker.Controllers
         {
             var ticket = await _tickets.GetAsync(id);
             if (ticket == null) return NotFound();
+            if (ticket.IsArchived)
+            {
+                TempData["ErrorMessage"] = "This ticket is archived. Restore it before you assign it.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
 
             string? name = null;
             if (assigneeId.HasValue)
             {
-                // Only active users who can work tickets may be assignees (not Viewers, not unknown ids).
+                // Only active users who can work tickets may be assignees (not Viewers, clients or unknown ids).
                 var user = await GetValidAssigneeAsync(assigneeId.Value);
                 if (user == null)
                 {
@@ -398,6 +412,12 @@ namespace ClientRequestTracker.Controllers
                 return RedirectToAction(nameof(Details), new { id });
             }
 
+            if (body.Length > TicketFormViewModel.MaxTextLength)
+            {
+                TempData["ErrorMessage"] = $"Keep the comment under {TicketFormViewModel.MaxTextLength:N0} characters, or attach a file.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
             // Only employees/managers can mark notes as internal
             var internalFlag = isInternal && TicketAccess.CanSeeInternal(_currentUser);
 
@@ -412,6 +432,7 @@ namespace ClientRequestTracker.Controllers
         // ---------------------------------------------------------------------
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [RequestSizeLimit(AttachmentOptions.MaxUploadRequestBytes)]
         public async Task<IActionResult> UploadAttachment(int id, IFormFile file)
         {
             var ticket = await _tickets.GetAsync(id);
@@ -435,18 +456,8 @@ namespace ClientRequestTracker.Controllers
                 return RedirectToAction(nameof(Details), new { id });
             }
 
-            var storedName = await _storage.SaveAsync(id, file);
-            await _tickets.AddAttachmentAsync(new RequestAttachment
-            {
-                RequestId = id,
-                FileName = Path.GetFileName(file.FileName),
-                StoredFileName = storedName,
-                ContentType = file.ContentType ?? "application/octet-stream",
-                SizeBytes = file.Length,
-                UploadedByUserId = _currentUser.Id
-            });
-
-            TempData["SuccessMessage"] = $"File '{file.FileName}' uploaded successfully.";
+            var name = await SaveFileAsync(id, file);
+            TempData["SuccessMessage"] = $"File '{name}' uploaded successfully.";
             return RedirectToAction(nameof(Details), new { id });
         }
 
@@ -473,7 +484,7 @@ namespace ClientRequestTracker.Controllers
                 return NotFound("File not found on storage.");
             }
 
-            return File(stream, attachment.ContentType, attachment.FileName);
+            return File(stream, AttachmentFile.ContentType(attachment.FileName), attachment.FileName);
         }
 
         [HttpPost]
@@ -564,69 +575,120 @@ namespace ClientRequestTracker.Controllers
         // ---------------------------------------------------------------------
         // Excel Export
         // ---------------------------------------------------------------------
-        [Authorize(Policy = Policies.ManageTickets)]
+        /// <summary>Open to all staff. Row scope still applies, so agents export only tickets they can open.</summary>
+        [HttpGet]
         public async Task<IActionResult> ExportToExcel([FromQuery] TicketQuery query)
         {
-            // Fetch filtered tickets (up to 10,000 rows safely)
+            // Archived tickets and internal remarks follow the same rules as on the pages.
+            if (!_currentUser.CanManage) query.Archived = false;
             var rows = await _tickets.GetForExportAsync(query, _currentUser, maxRows: 10000);
 
-            using var workbook = new XLWorkbook();
-            var ws = workbook.Worksheets.Add("Support Tickets");
-
-            // Brand header styling
-            string[] headers =
+            var columns = new List<(string, Func<ClientRequest, string?>)>
             {
-                "Request Code", "Client Name", "Subject", "Type", "Priority", "Status",
-                "Assignee", "Team", "Request Date", "Target Date", "SLA Due Date", "Completion Date",
-                "Description", "Remarks", "Created By"
+                ("Request Code", t => t.RequestCode ?? $"#{t.Id}"),
+                ("Client Name", t => t.ClientName),
+                ("Subject", t => t.Title),
+                ("Type", t => t.RequestType),
+                ("Priority", t => t.Priority),
+                ("Status", t => t.Status),
+                ("Assignee", t => t.DisplayAssignee),
+                ("Team", t => t.TeamName),
+                ("Request Date", t => t.RequestDate.ToString("yyyy-MM-dd HH:mm")),
+                ("Target Date", t => t.TargetDate?.ToString("yyyy-MM-dd")),
+                ("SLA Due Date", t => t.SlaDueDate?.ToString("yyyy-MM-dd HH:mm")),
+                ("Completion Date", t => t.CompletionDate?.ToString("yyyy-MM-dd HH:mm")),
+                ("Description", t => t.Description)
             };
+            if (TicketAccess.CanSeeInternal(_currentUser)) columns.Add(("Remarks", t => t.Remarks));
+            columns.Add(("Created By", t => t.DisplayCreator));
 
-            for (int col = 0; col < headers.Length; col++)
-            {
-                var cell = ws.Cell(1, col + 1);
-                cell.Value = headers[col];
-                cell.Style.Font.Bold = true;
-                cell.Style.Fill.BackgroundColor = XLColor.FromArgb(0x40, 0x90, 0x9B); // FMS Tech Teal
-                cell.Style.Font.FontColor = XLColor.White;
-            }
-
-            int r = 2;
-            foreach (var item in rows)
-            {
-                ws.Cell(r, 1).Value = item.RequestCode ?? $"REQ-{item.Id:D5}";
-                ws.Cell(r, 2).Value = item.ClientName;
-                ws.Cell(r, 3).Value = item.Title;
-                ws.Cell(r, 4).Value = item.RequestType;
-                ws.Cell(r, 5).Value = item.Priority;
-                ws.Cell(r, 6).Value = item.Status;
-                ws.Cell(r, 7).Value = item.DisplayAssignee;
-                ws.Cell(r, 8).Value = item.TeamName ?? string.Empty;
-                ws.Cell(r, 9).Value = item.RequestDate.ToString("yyyy-MM-dd HH:mm");
-                ws.Cell(r, 10).Value = item.TargetDate?.ToString("yyyy-MM-dd") ?? string.Empty;
-                ws.Cell(r, 11).Value = item.SlaDueDate?.ToString("yyyy-MM-dd HH:mm") ?? string.Empty;
-                ws.Cell(r, 12).Value = item.CompletionDate?.ToString("yyyy-MM-dd HH:mm") ?? string.Empty;
-                ws.Cell(r, 13).Value = item.Description;
-                ws.Cell(r, 14).Value = item.Remarks ?? string.Empty;
-                ws.Cell(r, 15).Value = item.DisplayCreator;
-                r++;
-            }
-
-            ws.Columns().AdjustToContents(1, 40);
-
-            using var ms = new MemoryStream();
-            workbook.SaveAs(ms);
-            var fileName = $"FMS_Support_Tickets_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
-            return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+            return File(TicketExcel.Build("Support Tickets", columns, rows), TicketExcel.ContentType,
+                $"FMS_Support_Tickets_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
         }
 
         // ---------------------------------------------------------------------
         // Select List Helpers
         // ---------------------------------------------------------------------
-        /// <summary>An assignee must exist, be active and be able to work tickets (not a Viewer).</summary>
+        /// <summary>An assignee must exist, be active and be able to work tickets (not a Viewer or a client).</summary>
         private async Task<AppUser?> GetValidAssigneeAsync(int userId)
         {
             var user = await _users.GetAsync(userId);
-            return user != null && user.IsActive && user.Role != Roles.Viewer ? user : null;
+            return user != null && user.IsActive && Roles.CanBeAssigned(user.Role) ? user : null;
+        }
+
+        private async Task<string> SaveFileAsync(int ticketId, IFormFile file)
+        {
+            var name = AttachmentFile.Name(file.FileName);
+            var stored = await _storage.SaveAsync(ticketId, file);
+            await _tickets.AddAttachmentAsync(new RequestAttachment
+            {
+                RequestId = ticketId,
+                FileName = name,
+                StoredFileName = stored,
+                ContentType = AttachmentFile.ContentType(name),
+                SizeBytes = file.Length,
+                UploadedByUserId = _currentUser.Id
+            });
+            return name;
+        }
+
+        /// <summary>
+        /// The browser can post any value, so check every list choice and the date.
+        /// An older ticket may keep a value that is no longer on the list.
+        /// </summary>
+        private async Task CheckChoicesAsync(TicketFormViewModel model, ClientRequest? existing = null)
+        {
+            if (!string.IsNullOrEmpty(model.RequestType) && !TicketTypes.All.Contains(model.RequestType) && model.RequestType != existing?.RequestType)
+                ModelState.AddModelError(nameof(model.RequestType), "Choose a type from the list.");
+            if (!string.IsNullOrEmpty(model.Priority) && !TicketPriority.All.Contains(model.Priority) && model.Priority != existing?.Priority)
+                ModelState.AddModelError(nameof(model.Priority), "Choose a priority from the list.");
+            if (!TicketStatus.All.Contains(model.Status) && (existing == null || model.Status != existing.Status))
+                ModelState.AddModelError(string.Empty, "Choose a status from the list.");
+            if (model.TargetDate is { Year: < 2000 or > 2100 } && model.TargetDate != existing?.TargetDate)
+                ModelState.AddModelError(nameof(model.TargetDate), "Enter a target date between 2000 and 2100.");
+            if (model.TeamId.HasValue && model.TeamId != existing?.TeamId && await _teams.GetAsync(model.TeamId.Value) == null)
+                ModelState.AddModelError(string.Empty, "Choose a team from the list.");
+        }
+
+        /// <summary>
+        /// Works out which client a ticket belongs to and adds model errors when the choice is not valid.
+        /// A chosen company supplies the client name; without one, the typed name is used and no client sees the ticket.
+        /// </summary>
+        private async Task<Company?> ResolveClientAsync(TicketFormViewModel model, ClientRequest? existing = null)
+        {
+            if (existing != null && !_currentUser.CanManage)
+            {
+                model.CompanyId = existing.CompanyId;
+            }
+
+            if (model.CompanyId.HasValue)
+            {
+                var company = await _companies.GetAsync(model.CompanyId.Value);
+                // Keeping the current company is allowed even if it was deactivated later.
+                if (company == null || (!company.IsActive && company.Id != existing?.CompanyId))
+                {
+                    ModelState.AddModelError(nameof(model.CompanyId), "Choose an active company from the list.");
+                    return null;
+                }
+                ModelState.Remove(nameof(model.ClientName));
+                model.ClientName = company.Name;
+                return company;
+            }
+
+            if (existing?.RaisedByClient == true)
+                ModelState.AddModelError(nameof(model.CompanyId), "A client raised this ticket, so it must stay linked to a company.");
+            if (string.IsNullOrWhiteSpace(model.ClientName))
+                ModelState.AddModelError(nameof(model.ClientName), "Choose a company, or type the client name.");
+            return null;
+        }
+
+        private async Task<IEnumerable<SelectListItem>> BuildCompanyOptionsAsync(int? selectedId = null)
+        {
+            var list = new List<SelectListItem> { new() { Value = "", Text = "-- Not registered (type the name) --" } };
+            list.AddRange((await _companies.GetAllAsync())
+                .Where(c => c.IsActive || c.Id == selectedId)
+                .Select(c => new SelectListItem(c.Name + (c.IsActive ? "" : " (inactive)"), c.Id.ToString(), c.Id == selectedId)));
+            return list;
         }
 
         private async Task<IEnumerable<SelectListItem>> BuildAssigneeOptionsAsync(int? selectedId = null)

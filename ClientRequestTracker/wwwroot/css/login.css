@@ -1,24 +1,24 @@
 /* ==========================================================================
    FMS TECH SUPPORT PORTAL - ENTERPRISE LOGIN STYLESHEET
    Brand Palette:
-     - Primary Teal: #3b8e99 / #2a6f78 / #194a50
+     - Primary Teal: #40949f (same as FMS Smart Mobility)
      - Deep Navy / Dark Slate: #0e1e24 / #0f172a / #161c56
-     - Accent Cyan: #00d2dc
+     - Accent: #40949f
      - Surface: #ffffff / #f8fafc / #f1f5f9
    ========================================================================== */
 
 :root {
-  --fms-primary: #3b8e99;
-  --fms-primary-hover: #2e7b85;
-  --fms-primary-dark: #205c64;
+  --fms-primary: #40949f;
+  --fms-primary-hover: #357c86;
+  --fms-primary-dark: #357c86;
   --fms-primary-darker: #13393e;
-  --fms-accent: #00d2dc;
-  --fms-accent-glow: rgba(0, 210, 220, 0.25);
+  --fms-accent: #40949f;
+  --fms-accent-glow: rgba(64, 148, 159, 0.25);
   --fms-navy: #151e3f;
   --fms-bg-dark: #0a171b;
   --fms-surface: #ffffff;
   --fms-border: #e2e8f0;
-  --fms-border-focus: #3b8e99;
+  --fms-border-focus: #40949f;
   --fms-text-main: #0f172a;
   --fms-text-muted: #64748b;
   --fms-text-light: #94a3b8;
@@ -55,8 +55,8 @@ html, body {
   position: relative;
   overflow-x: hidden;
   background: 
-    radial-gradient(circle at 10% 20%, rgba(59, 142, 153, 0.35) 0%, transparent 45%),
-    radial-gradient(circle at 90% 80%, rgba(0, 210, 220, 0.2) 0%, transparent 45%),
+    radial-gradient(circle at 10% 20%, rgba(64, 148, 159, 0.35) 0%, transparent 45%),
+    radial-gradient(circle at 90% 80%, rgba(64, 148, 159, 0.2) 0%, transparent 45%),
     radial-gradient(circle at 50% 50%, rgba(22, 28, 86, 0.4) 0%, transparent 60%),
     linear-gradient(135deg, #071317 0%, #0d2229 40%, #112c33 70%, #151e3f 100%);
   background-attachment: fixed;
@@ -152,7 +152,7 @@ html, body {
 .login-brand-pane {
   flex: 1.1;
   background: 
-    radial-gradient(circle at 20% 10%, rgba(0, 210, 220, 0.2) 0%, transparent 40%),
+    radial-gradient(circle at 20% 10%, rgba(64, 148, 159, 0.2) 0%, transparent 40%),
     linear-gradient(160deg, #0e272d 0%, #163e46 45%, #192750 100%);
   color: #ffffff;
   padding: 3.5rem 3rem;
@@ -173,7 +173,7 @@ html, body {
   height: 320px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 0 80px rgba(0, 210, 220, 0.12);
+  box-shadow: 0 0 80px rgba(64, 148, 159, 0.12);
   pointer-events: none;
 }
 
@@ -288,8 +288,8 @@ html, body {
 }
 
 .brand-feature-item:hover .brand-feature-icon {
-  background: rgba(0, 210, 220, 0.2);
-  border-color: rgba(0, 210, 220, 0.4);
+  background: rgba(64, 148, 159, 0.2);
+  border-color: rgba(64, 148, 159, 0.4);
   transform: translateY(-2px);
 }
 
@@ -356,7 +356,7 @@ html, body {
   left: 0;
   right: 0;
   height: 4px;
-  background: linear-gradient(90deg, #3b8e99 0%, #00d2dc 50%, #205c64 100%);
+  background: #40949f;
 }
 
 .form-header {
@@ -375,7 +375,7 @@ html, body {
   color: var(--fms-primary);
   font-size: 1.35rem;
   margin-bottom: 1.25rem;
-  box-shadow: 0 4px 10px rgba(59, 142, 153, 0.12);
+  box-shadow: 0 4px 10px rgba(64, 148, 159, 0.12);
 }
 
 .form-title {
@@ -445,7 +445,7 @@ html, body {
 .field-input-wrap:focus-within {
   background: #ffffff;
   border-color: var(--fms-primary);
-  box-shadow: 0 0 0 4px rgba(59, 142, 153, 0.14);
+  box-shadow: 0 0 0 4px rgba(64, 148, 159, 0.14);
 }
 
 .field-icon {
@@ -563,15 +563,15 @@ html, body {
 /* Sign In Action Button */
 .btn-submit-action {
   width: 100%;
-  background: linear-gradient(135deg, #2b737d 0%, #3b8e99 50%, #469ea7 100%);
-  border: 1px solid #23656e;
+  background: #40949f;
+  border: 1px solid #40949f;
   color: #ffffff;
   font-family: var(--font-heading);
   font-weight: 600;
   font-size: 1rem;
   padding: 0.85rem 1.5rem;
   border-radius: var(--radius-md);
-  box-shadow: 0 4px 14px rgba(43, 115, 125, 0.35);
+  box-shadow: 0 4px 14px rgba(64, 148, 159, 0.35);
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   display: inline-flex;
   align-items: center;
@@ -581,15 +581,15 @@ html, body {
 }
 
 .btn-submit-action:hover {
-  background: linear-gradient(135deg, #225f67 0%, #327b85 50%, #3b8e99 100%);
-  box-shadow: 0 8px 22px rgba(43, 115, 125, 0.45);
+  background: #357c86;
+  box-shadow: 0 8px 22px rgba(64, 148, 159, 0.45);
   transform: translateY(-1.5px);
   color: #ffffff;
 }
 
 .btn-submit-action:active {
   transform: translateY(0);
-  box-shadow: 0 4px 12px rgba(43, 115, 125, 0.35);
+  box-shadow: 0 4px 12px rgba(64, 148, 159, 0.35);
 }
 
 .btn-submit-action i {
@@ -685,7 +685,7 @@ html, body {
 
 .login-register-prompt-box:hover {
   background: #f0fdfa;
-  border-color: #3b8e99;
+  border-color: #40949f;
 }
 
 .register-prompt-icon {
@@ -736,7 +736,7 @@ html, body {
   border-color: var(--fms-primary);
   color: #ffffff;
   transform: translateY(-1px);
-  box-shadow: 0 4px 10px rgba(59, 142, 153, 0.25);
+  box-shadow: 0 4px 10px rgba(64, 148, 159, 0.25);
 }
 
 /* --------------------------------------------------------------------------

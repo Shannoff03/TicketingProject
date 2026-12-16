@@ -12,6 +12,7 @@ For a release to an IIS server. Every step is manual. Follow them in order.
      - `python readiness_test.py` must report 56 pass. Run it on a freshly started app: the access-request form allows only 5 posts per 10 minutes.
      - Wait 60 seconds, because the login rate limit is 10 tries per minute.
      - `python sec_test.py` must report 78 pass.
+   - Run `client_portal_test.py` and `attack_test.py` against a copy of the database, as described in `tests/README.md`. Both must report 0 fail.
 2. **Scan the packages**
    - Run `dotnet list package --vulnerable --include-transitive`.
    - It must report no vulnerable packages.
@@ -44,6 +45,7 @@ Set these in the IIS site or in the app pool environment variables. Do not put t
 | `AllowedHosts` | The site host name, for example `tracker.fms-tech.com`. The default `*` accepts any host header. |
 
 - If the site is on HTTPS, HSTS and HTTPS redirection switch on automatically outside Development.
+- `web.config` is now part of the project and raises the IIS upload limit to 105 MB. It replaces the one in the site folder. If the server's copy holds settings of its own, such as environment variables, copy them across first.
 - If the site is on HTTP only, sign-in cookies travel unencrypted. Ask IT for a certificate.
 
 ## Release

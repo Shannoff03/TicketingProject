@@ -42,7 +42,7 @@ namespace ClientRequestTracker.Repositories
         private async Task<DashboardViewModel> LoadAsync(ICurrentUser user, CancellationToken ct)
         {
             const string closed = "('Completed','Rejected')";
-            var scope = user.SeesAllTickets ? "" : " AND (r.AssignedToUserId = @Me OR r.CreatedByUserId = @Me)";
+            var scope = TicketAccess.SqlScope(user);
             var now = DateTime.Now;
 
             var sql = $@"
@@ -92,10 +92,11 @@ namespace ClientRequestTracker.Repositories
                 GROUP BY CAST(r.CompletionDate AS date);
 
                 -- 7. Urgent tickets (nearest SLA first)
-                SELECT TOP (6) r.Id, r.RequestCode, r.Title, r.ClientName, r.Priority, r.Status, r.RequestDate,
+                SELECT TOP (6) r.Id, r.RequestCode, r.Title, COALESCE(co.Name, r.ClientName) AS ClientName, r.Priority, r.Status, r.RequestDate,
                        r.SlaDueDate, r.TargetDate, r.AssignedTo, r.AssignedToUserId, au.FullName AS AssignedToName
                 FROM dbo.ClientRequests r
                 LEFT JOIN dbo.Users au ON au.Id = r.AssignedToUserId
+                LEFT JOIN dbo.Companies co ON co.Id = r.CompanyId
                 WHERE r.IsArchived = 0 AND r.Status NOT IN {closed} AND r.SlaDueDate IS NOT NULL{scope}
                 ORDER BY r.SlaDueDate ASC;
 
@@ -124,7 +125,7 @@ namespace ClientRequestTracker.Repositories
                 ORDER BY OpenCount DESC, u.FullName;";
             }
 
-            var param = new { Me = user.Id, Now = now, Since7 = now.Date.AddDays(-6), Since30 = now.Date.AddDays(-29) };
+            var param = new { Me = user.Id, MyCompany = user.CompanyId, Now = now, Since7 = now.Date.AddDays(-6), Since30 = now.Date.AddDays(-29) };
 
             await using var con = await _db.OpenAsync(ct);
             using var m = await con.QueryMultipleAsync(new CommandDefinition(sql, param, commandTimeout: 60, cancellationToken: ct));

@@ -6,7 +6,7 @@
     string ActiveTab(string key) => string.Equals(q.View ?? "active", key, StringComparison.OrdinalIgnoreCase) ? "active" : "";
 }
 
-<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-3">
+<div class="page-head d-flex flex-column flex-md-row justify-content-between gap-3">
     <div>
         <h1 class="page-title mb-0">Support Tickets</h1>
     </div>
@@ -144,6 +144,21 @@
                     </div>
                 }
 
+                <!-- Company -->
+                @if (Model.Companies.Count > 0)
+                {
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small">Company</label>
+                        <select name="companyId" class="form-select form-select-sm">
+                            <option value="">All Companies</option>
+                            @foreach (var c in Model.Companies)
+                            {
+                                <option value="@c.Id" selected="@(q.CompanyId == c.Id)">@c.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+
                 <!-- Actions -->
                 <div class="col-12 col-md-1 d-flex gap-1">
                     <button type="submit" class="btn btn-fms-primary btn-sm w-100 justify-content-center" title="Apply filter">
@@ -233,6 +248,10 @@
                             <!-- Client -->
                             <td>
                                 <span class="fw-semibold">@item.ClientName</span>
+                                @if (item.RaisedByClient)
+                                {
+                                    <span class="badge role-client d-block mt-1" style="width: fit-content;">Raised by client</span>
+                                }
                             </td>
 
                             <!-- Title only: the description is shown on the Details page -->

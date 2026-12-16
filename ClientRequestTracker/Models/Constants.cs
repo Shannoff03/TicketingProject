@@ -7,8 +7,15 @@ namespace ClientRequestTracker.Models
         public const string Manager = "Manager";
         public const string Agent = "Agent";
         public const string Viewer = "Viewer";
+        /// <summary>External user. Belongs to a company and may use only the client portal.</summary>
+        public const string Client = "Client";
 
-        public static readonly string[] All = { Admin, Manager, Agent, Viewer };
+        public static readonly string[] All = { Admin, Manager, Agent, Viewer, Client };
+        /// <summary>Internal FMS Tech roles. Everything outside the portal requires one of these.</summary>
+        public static readonly string[] Staff = { Admin, Manager, Agent, Viewer };
+
+        /// <summary>Roles that can own a ticket.</summary>
+        public static bool CanBeAssigned(string? role) => role is Admin or Manager or Agent;
 
         public static string Describe(string role) => role switch
         {
@@ -16,6 +23,7 @@ namespace ClientRequestTracker.Models
             Manager => "Sees every ticket, assigns work, archives, exports and views team analytics.",
             Agent => "Works on tickets assigned to or created by them.",
             Viewer => "Read-only access to tickets and dashboards.",
+            Client => "Raises and follows their own company's tickets in the client portal.",
             _ => string.Empty
         };
     }
@@ -30,6 +38,8 @@ namespace ClientRequestTracker.Models
         public const string WorkTickets = "WorkTickets";
         /// <summary>Admins, plus any user granted <see cref="Permissions.SlaGenerator"/>.</summary>
         public const string SlaGenerator = "SlaGenerator";
+        /// <summary>Client accounts only: the client portal.</summary>
+        public const string ClientPortal = "ClientPortal";
     }
 
     /// <summary>

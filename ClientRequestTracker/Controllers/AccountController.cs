@@ -10,9 +10,12 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ClientRequestTracker.Controllers
 {
+    // Any signed-in user, clients included. The fallback policy would admit staff only.
+    [Authorize]
     public class AccountController : Controller
     {
         private readonly IUserRepository _users;
@@ -21,6 +24,7 @@ namespace ClientRequestTracker.Controllers
         private readonly IAccountRequestNotificationService _notifications;
         private readonly IPasswordHasher<AppUser> _hasher;
         private readonly ICurrentUser _currentUser;
+        private readonly IMemoryCache _cache;
         private readonly ILogger<AccountController> _logger;
 
         public AccountController(
@@ -30,6 +34,7 @@ namespace ClientRequestTracker.Controllers
             IAccountRequestNotificationService notifications,
             IPasswordHasher<AppUser> hasher,
             ICurrentUser currentUser,
+            IMemoryCache cache,
             ILogger<AccountController> logger)
         {
             _users = users;
@@ -38,6 +43,7 @@ namespace ClientRequestTracker.Controllers
             _notifications = notifications;
             _hasher = hasher;
             _currentUser = currentUser;
+            _cache = cache;
             _logger = logger;
         }
 
@@ -47,7 +53,7 @@ namespace ClientRequestTracker.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToLocal(returnUrl);
+                return RedirectToLocal(returnUrl, _currentUser.IsClient);
             }
 
             return View(new LoginViewModel { ReturnUrl = returnUrl });
@@ -59,7 +65,7 @@ namespace ClientRequestTracker.Controllers
         {
             if (User.Identity?.IsAuthenticated == true)
             {
-                return RedirectToAction("Index", "Dashboard");
+                return RedirectToAction("Index", "Home");
             }
 
             var teams = await _teams.GetAllAsync(activeOnly: true);
@@ -179,13 +185,23 @@ namespace ClientRequestTracker.Controllers
                 return View(model);
             }
 
+            var logName = Text.OneLine(model.Username);
+            var failKey = $"login:failed:{HttpContext.Connection.RemoteIpAddress}:{model.Username.Trim().ToLowerInvariant()}";
+            if (_cache.TryGetValue(failKey, out int failures) && failures >= MaxFailedSignIns)
+            {
+                _logger.LogWarning("Sign-in blocked for {Username} from {Ip}: too many failures.", logName, HttpContext.Connection.RemoteIpAddress);
+                ModelState.AddModelError(string.Empty, "Too many failed attempts for this username. Wait 15 minutes, then try again.");
+                return View(model);
+            }
+
             var user = await _users.GetByUsernameAsync(model.Username);
-            if (user == null || !user.IsActive)
+            if (user == null || !user.CanSignIn)
             {
                 _hasher.VerifyHashedPassword(new AppUser(), TimingDummyHash, model.Password ?? string.Empty);
                 // Audit trail for brute-force and disabled-account attempts (the username is not echoed to the user).
                 _logger.LogWarning("Failed sign-in for {Username} from {Ip}: {Reason}.",
-                    model.Username, HttpContext.Connection.RemoteIpAddress, user == null ? "unknown user" : "inactive account");
+                    logName, HttpContext.Connection.RemoteIpAddress, user == null ? "unknown user" : "inactive account or company");
+                _cache.Set(failKey, failures + 1, FailedSignInWindow);
                 ModelState.AddModelError(string.Empty, "Invalid username or password.");
                 return View(model);
             }
@@ -194,11 +210,13 @@ namespace ClientRequestTracker.Controllers
             if (verification == PasswordVerificationResult.Failed)
             {
                 _logger.LogWarning("Failed sign-in for {Username} from {Ip}: wrong password.",
-                    model.Username, HttpContext.Connection.RemoteIpAddress);
+                    logName, HttpContext.Connection.RemoteIpAddress);
+                _cache.Set(failKey, failures + 1, FailedSignInWindow);
                 ModelState.AddModelError(string.Empty, "Invalid username or password.");
                 return View(model);
             }
 
+            _cache.Remove(failKey);
             await SignInUserAsync(user, model.RememberMe);
 
             if (user.MustChangePassword)
@@ -206,14 +224,18 @@ namespace ClientRequestTracker.Controllers
                 return RedirectToAction(nameof(ChangePassword));
             }
 
-            return RedirectToLocal(model.ReturnUrl);
+            return RedirectToLocal(model.ReturnUrl, user.Role == Roles.Client);
         }
+
+        // Counted per username and address together: guessing is slowed down, and nobody can lock a colleague out from another place.
+        private const int MaxFailedSignIns = 10;
+        private static readonly TimeSpan FailedSignInWindow = TimeSpan.FromMinutes(15);
 
         // A real PBKDF2 hash of a random value, computed once; verifying against it costs the same as a real check.
         private static readonly string TimingDummyHash =
             new PasswordHasher<AppUser>().HashPassword(new AppUser(), Guid.NewGuid().ToString("N"));
 
-        private async Task SignInUserAsync(AppUser user, bool rememberMe)
+        private static ClaimsPrincipal BuildPrincipal(AppUser user)
         {
             var claims = new List<Claim>
             {
@@ -222,6 +244,7 @@ namespace ClientRequestTracker.Controllers
                 new(ClaimTypes.Role, user.Role),
                 new(AppClaims.FullName, user.FullName),
                 new(AppClaims.SecurityStamp, user.SecurityStamp.ToString()),
+                new(AppClaims.SessionId, Guid.NewGuid().ToString("N")),
                 new(AppClaims.MustChangePassword, user.MustChangePassword ? "true" : "false")
             };
 
@@ -229,9 +252,17 @@ namespace ClientRequestTracker.Controllers
             {
                 claims.Add(new(AppClaims.TeamId, user.TeamId.Value.ToString()));
             }
+            if (user.CompanyId.HasValue)
+            {
+                claims.Add(new(AppClaims.CompanyId, user.CompanyId.Value.ToString()));
+            }
 
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            var principal = new ClaimsPrincipal(identity);
+            return new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme));
+        }
+
+        private async Task SignInUserAsync(AppUser user, bool rememberMe)
+        {
+            var principal = BuildPrincipal(user);
 
             var authProps = new AuthenticationProperties
             {
@@ -266,6 +297,8 @@ namespace ClientRequestTracker.Controllers
         [Authorize]
         public async Task<IActionResult> HowToUse(string? role = null)
         {
+            if (_currentUser.IsClient) return RedirectToAction("Help", "Portal");
+
             var user = await _users.GetAsync(_currentUser.Id);
             if (user == null)
             {
@@ -292,6 +325,9 @@ namespace ClientRequestTracker.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            // Deleting the cookie does not stop a copy of it. 14 days is the longest life of a cookie.
+            var sessionId = User.FindFirstValue(AppClaims.SessionId);
+            if (sessionId != null) _cache.Set(AppClaims.EndedSessionKey(sessionId), true, TimeSpan.FromDays(14));
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return RedirectToAction(nameof(Login));
         }
@@ -305,6 +341,7 @@ namespace ClientRequestTracker.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("password")]
         public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
         {
             if (!ModelState.IsValid)
@@ -326,6 +363,12 @@ namespace ClientRequestTracker.Controllers
                 return View(model);
             }
 
+            if (model.NewPassword == model.CurrentPassword)
+            {
+                ModelState.AddModelError(nameof(model.NewPassword), "Choose a password that is different from the current one.");
+                return View(model);
+            }
+
             var newHash = _hasher.HashPassword(user, model.NewPassword);
             await _users.SetPasswordAsync(user.Id, newHash, mustChange: false);
 
@@ -333,23 +376,7 @@ namespace ClientRequestTracker.Controllers
             var updatedUser = await _users.GetAsync(user.Id);
             if (updatedUser != null)
             {
-                var claims = new List<Claim>
-                {
-                    new(ClaimTypes.NameIdentifier, updatedUser.Id.ToString()),
-                    new(ClaimTypes.Name, updatedUser.Username),
-                    new(ClaimTypes.Role, updatedUser.Role),
-                    new(AppClaims.FullName, updatedUser.FullName),
-                    new(AppClaims.SecurityStamp, updatedUser.SecurityStamp.ToString()),
-                    new(AppClaims.MustChangePassword, "false")
-                };
-
-                if (updatedUser.TeamId.HasValue)
-                {
-                    claims.Add(new(AppClaims.TeamId, updatedUser.TeamId.Value.ToString()));
-                }
-
-                var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identity));
+                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, BuildPrincipal(updatedUser));
             }
 
             TempData["SuccessMessage"] = "Your password has been successfully updated.";
@@ -363,8 +390,13 @@ namespace ClientRequestTracker.Controllers
             return View();
         }
 
-        private IActionResult RedirectToLocal(string? returnUrl)
+        private IActionResult RedirectToLocal(string? returnUrl, bool isClient)
         {
+            // Clients can open only the portal, so a return link to a staff page would end in Access Denied.
+            if (isClient && returnUrl?.StartsWith("/Portal", StringComparison.OrdinalIgnoreCase) != true)
+            {
+                return RedirectToAction("Index", "Portal");
+            }
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 return Redirect(returnUrl);

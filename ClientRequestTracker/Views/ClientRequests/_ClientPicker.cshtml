@@ -1,0 +1,39 @@
+@model ClientRequestTracker.Models.ViewModels.TicketFormViewModel
+@* Company list plus a free-text name for clients that are not registered. Used by Create and Edit. *@
+@if (Model.CanChangeCompany)
+{
+    <div class="col-md-6">
+        <label asp-for="CompanyId" class="form-label">Client Company</label>
+        <select asp-for="CompanyId" asp-items="Model.CompanyOptions" class="form-select"></select>
+        <span asp-validation-for="CompanyId" class="text-danger small"></span>
+        <div class="form-text small">Users of the chosen company can see this ticket in the client portal.</div>
+    </div>
+    <div class="col-md-6" id="clientNameField">
+        <label asp-for="ClientName" class="form-label required">Client Name</label>
+        <input asp-for="ClientName" class="form-control" placeholder="e.g. Acme Corp, DHL Fleet" />
+        <span asp-validation-for="ClientName" class="text-danger small"></span>
+    </div>
+    <script>
+        (function () {
+            var company = document.getElementById('CompanyId'), field = document.getElementById('clientNameField');
+            function sync() {
+                field.hidden = company.value !== '';
+                field.querySelector('input').required = company.value === '';
+            }
+            company.addEventListener('change', sync);
+            sync();
+        })();
+    </script>
+}
+else
+{
+    <div class="col-12">
+        <label asp-for="ClientName" class="form-label required">Client Name</label>
+        <input asp-for="ClientName" class="form-control" required readonly="@(Model.CompanyId.HasValue)" />
+        <span asp-validation-for="ClientName" class="text-danger small"></span>
+        @if (Model.CompanyId.HasValue)
+        {
+            <div class="form-text small">Linked to a client company. A manager can change it.</div>
+        }
+    </div>
+}

@@ -1,9 +1,13 @@
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Options;
 
 namespace ClientRequestTracker.Services
 {
     public class AttachmentOptions
     {
+        /// <summary>Largest request that an upload action reads: five files of the default size, plus the form fields.</summary>
+        public const long MaxUploadRequestBytes = 105 * 1024 * 1024;
+
         /// <summary>Folder for uploaded files. Relative paths are resolved from the content root. Keep OUTSIDE wwwroot.</summary>
         public string StoragePath { get; set; } = "App_Data/attachments";
         public long MaxFileSizeBytes { get; set; } = 20 * 1024 * 1024;
@@ -12,6 +16,25 @@ namespace ClientRequestTracker.Services
             ".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".txt", ".csv", ".log",
             ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".msg", ".eml", ".json", ".xml"
         };
+    }
+
+    /// <summary>File details that the app works out itself, because the browser can send anything.</summary>
+    public static class AttachmentFile
+    {
+        private const int MaxNameLength = 200; // dbo.RequestAttachments.FileName holds 260
+        private static readonly FileExtensionContentTypeProvider Types = new();
+
+        /// <summary>The name without folders or control characters, shortened if needed. The extension is kept.</summary>
+        public static string Name(string? fileName)
+        {
+            var name = Text.OneLine(Path.GetFileName(fileName));
+            if (name.Length <= MaxNameLength) return name;
+            var ext = Path.GetExtension(name);
+            return ext.Length > 20 ? name[..MaxNameLength] : name[..(MaxNameLength - ext.Length)] + ext;
+        }
+
+        public static string ContentType(string fileName) =>
+            Types.TryGetContentType(fileName, out var type) ? type : "application/octet-stream";
     }
 
     public interface IFileStorage
@@ -38,12 +61,13 @@ namespace ClientRequestTracker.Services
 
         public string? Validate(IFormFile file)
         {
-            if (file.Length == 0) return $"'{file.FileName}' is empty.";
+            var name = AttachmentFile.Name(file.FileName);
+            if (file.Length == 0) return $"'{name}' is empty.";
             if (file.Length > _options.MaxFileSizeBytes)
-                return $"'{file.FileName}' exceeds the {Text.FileSize(_options.MaxFileSizeBytes)} limit.";
+                return $"'{name}' exceeds the {Text.FileSize(_options.MaxFileSizeBytes)} limit.";
             var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
             if (!_options.AllowedExtensions.Contains(ext))
-                return $"'{file.FileName}' has a file type that is not allowed.";
+                return $"'{name}' has a file type that is not allowed.";
             return null;
         }
 

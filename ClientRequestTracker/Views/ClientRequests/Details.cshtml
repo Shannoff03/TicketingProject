@@ -18,6 +18,10 @@
             <h1 class="page-title page-title-record mb-0">@(t.RequestCode ?? $"#{t.Id}"): @t.Title</h1>
             <span class="badge-status @TicketStatus.CssClass(t.Status)">@t.Status</span>
             <span class="badge-prio @TicketPriority.CssClass(t.Priority)">@t.Priority</span>
+            @if (t.RaisedByClient)
+            {
+                <span class="badge role-client">Raised by client</span>
+            }
             @if (t.SlaDueDate.HasValue)
             {
                 <span class="badge-sla @(t.Sla switch {
@@ -110,7 +114,7 @@
                                         </a>
                                         @if (Model.CanManage || file.UploadedByUserId == CurrentUser.Id)
                                         {
-                                            <form asp-action="DeleteAttachment" asp-route-id="@t.Id" asp-route-attachmentId="@file.Id" method="post" class="m-0" onsubmit="return confirm('Delete @file.FileName?');">
+                                            <form asp-action="DeleteAttachment" asp-route-id="@t.Id" asp-route-attachmentId="@file.Id" method="post" class="m-0" onsubmit="return confirm('Delete this file?');">
                                                 <button type="submit" class="btn btn-sm btn-fms-ghost text-danger p-1" title="Delete">
                                                     <i class="bi bi-trash"></i>
                                                 </button>
@@ -135,6 +139,10 @@
                             <i class="bi bi-cloud-arrow-up"></i> Upload
                         </button>
                     </form>
+                    @if (t.CompanyId.HasValue)
+                    {
+                        <div class="form-text small"><i class="bi bi-eye me-1"></i>@t.CompanyName can see every file on this ticket.</div>
+                    }
                 }
             </div>
         </div>
@@ -166,7 +174,7 @@
                         {
                             <form asp-action="AddComment" asp-route-id="@t.Id" method="post" class="mb-4">
                                 <div class="mb-2">
-                                    <textarea name="body" class="form-control" rows="3" placeholder="Write a response or note..." required></textarea>
+                                    <textarea name="body" class="form-control" rows="3" maxlength="20000" placeholder="Write a response or note..." required></textarea>
                                 </div>
                                 <div class="d-flex align-items-center justify-content-between">
                                     @if (Model.CanSeeInternal)
@@ -315,6 +323,17 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
                         <span class="text-muted">Client:</span>
                         <span class="fw-semibold text-dark">@t.ClientName</span>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                        <span class="text-muted">Client portal:</span>
+                        @if (t.CompanyId.HasValue)
+                        {
+                            <span class="badge bg-success-subtle text-success border">Visible to client</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-light text-muted border">Staff only</span>
+                        }
                     </li>
 
                     <!-- Type -->

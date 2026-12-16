@@ -5,23 +5,13 @@
     ViewData["Title"] = "Account Access Requests";
 }
 
-<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+<div class="page-head d-flex flex-column flex-md-row justify-content-between gap-3">
     <div>
         <div class="d-flex align-items-center gap-2 mb-1">
             <h1 class="page-title mb-0">Account Access Requests</h1>
             <span class="badge @(isAdmin ? "bg-danger-subtle text-danger border border-danger-subtle" : "bg-primary-subtle text-primary border border-primary-subtle")">
                 <i class="bi @(isAdmin ? "bi-shield-lock" : "bi-people") me-1"></i>@(isAdmin ? "System Admin Mode" : "Team Manager Mode")
             </span>
-        </div>
-        <div class="text-muted small">
-            @if (isAdmin)
-            {
-                <span>Review corporate access applications across all departments. Approve to provision user credentials, or reject invalid requests.</span>
-            }
-            else
-            {
-                <span>Review corporate access applications submitted for your department. Approve to add employees to your team roster, or reject invalid requests.</span>
-            }
         </div>
     </div>
 

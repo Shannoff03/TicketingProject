@@ -6,7 +6,7 @@
 <div class="row">
     <div class="col-lg-9 col-xl-8">
         
-        <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="page-head d-flex justify-content-between">
             <div>
                 <h1 class="page-title mb-1">Add Client Request</h1>
                 <div class="text-muted small">Log a new client support request with automatic SLA tracking</div>
@@ -24,14 +24,10 @@
 
                     <div class="row g-3 mb-3">
                         <!-- Client Name -->
-                        <div class="col-md-6">
-                            <label asp-for="ClientName" class="form-label required">Client Name</label>
-                            <input asp-for="ClientName" class="form-control" placeholder="e.g. Acme Corp, DHL Fleet" autofocus required />
-                            <span asp-validation-for="ClientName" class="text-danger small"></span>
-                        </div>
+                        <partial name="_ClientPicker" model="Model" />
 
                         <!-- Title / Subject -->
-                        <div class="col-md-6">
+                        <div class="col-12">
                             <label asp-for="Title" class="form-label required">Request Subject</label>
                             <input asp-for="Title" class="form-control" placeholder="Brief summary of the issue or request" required />
                             <span asp-validation-for="Title" class="text-danger small"></span>

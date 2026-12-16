@@ -4,7 +4,7 @@
     ViewData["Title"] = isAdmin ? "All Users & Permission Management" : "Team Staff & Assigned Users";
 }
 
-<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+<div class="page-head d-flex flex-column flex-md-row justify-content-between gap-3">
     <div>
         <div class="d-flex align-items-center gap-2 mb-1">
             <h1 class="page-title mb-0">@(isAdmin ? "All Users & Permission Management" : "Team Staff & Assigned Users")</h1>
@@ -65,10 +65,10 @@
         <a asp-action="Index" class="btn btn-sm btn-fms-primary px-3 shadow-sm">
             <i class="bi bi-people me-1"></i> All Users Roster
         </a>
-        <a asp-action="Managers" class="btn btn-sm btn-outline-secondary px-3">
+        <a asp-action="Managers" class="btn btn-sm btn-fms-secondary px-3">
             <i class="bi bi-person-badge me-1"></i> By Reporting Manager
         </a>
-        <a asp-controller="Teams" asp-action="Index" class="btn btn-sm btn-outline-secondary px-3">
+        <a asp-controller="Teams" asp-action="Index" class="btn btn-sm btn-fms-secondary px-3">
             <i class="bi bi-diagram-3 me-1"></i> By Department / Team
         </a>
     </div>
@@ -114,7 +114,7 @@
                         </label>
                         <div class="input-group input-group-sm">
                             <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
-                            <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, username, email..." />
+                            <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Name, username, email@(isAdmin ? ", company" : "")..." />
                         </div>
                     </div>
 
@@ -340,7 +340,7 @@
                                asp-route-search="@ViewBag.Search" asp-route-role="@selectedRole" asp-route-teamId="@selectedTeamId" asp-route-managerId="@selectedManagerId" asp-route-status="@selectedStatus" asp-route-tickets="@selectedTickets" asp-route-activity="@selectedActivity"
                                asp-route-sortBy="@(currentSort == "team" ? "team_desc" : "team")"
                                class="text-decoration-none text-dark d-inline-flex align-items-center gap-1" title="Sort by Team">
-                                <span>Team</span>
+                                <span>@(isAdmin ? "Team / Company" : "Team")</span>
                                 <i class="bi @(currentSort == "team" ? "bi-sort-alpha-down text-primary" : (currentSort == "team_desc" ? "bi-sort-alpha-up-alt text-primary" : "bi-arrow-down-up opacity-25"))"></i>
                             </a>
                         </th>
@@ -443,6 +443,7 @@
                                     Roles.Admin => "role-admin",
                                     Roles.Manager => "role-manager",
                                     Roles.Agent => "role-agent",
+                                    Roles.Client => "role-client",
                                     _ => "role-viewer"
                                 })">
                                     @u.Role
@@ -452,11 +453,25 @@
                                         Roles.Admin => "Full System Access",
                                         Roles.Manager => "Manage Team & Staff",
                                         Roles.Agent => "Work & Update Tickets",
+                                        Roles.Client => "Client Portal Only",
                                         _ => "Read-Only View"
                                     })
                                 </div>
                             </td>
-                            <td>@(u.TeamName ?? "-")</td>
+                            <td>
+                                @if (u.Role == Roles.Client)
+                                {
+                                    <span><i class="bi bi-building text-muted me-1"></i>@u.CompanyName</span>
+                                    @if (!u.CompanyIsActive)
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger" style="font-size:0.65rem;">Company inactive</span>
+                                    }
+                                }
+                                else
+                                {
+                                    @(u.TeamName ?? "-")
+                                }
+                            </td>
                             @if (isAdmin)
                             {
                                 <td>

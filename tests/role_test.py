@@ -46,7 +46,7 @@ def post(role, path, data, page_for_token):
 ALL = ["admin", "manager", "agent", "viewer"]; WORK = ["admin", "manager", "agent"]; MANAGE = ["admin", "manager"]; ADMIN = ["admin"]
 PAGES = [("/", ALL), ("/Dashboard", ALL), ("/ClientRequests", ALL), ("/Account/Profile", ALL), ("/Account/HowToUse", ALL),
          ("/Account/ChangePassword", ALL), ("/ClientRequests/Create", WORK), ("/ClientRequests/Archived", MANAGE),
-         ("/ClientRequests/ExportToExcel", MANAGE), ("/Users", MANAGE), ("/Users/Managers", MANAGE), ("/Users/Create", MANAGE),
+         ("/ClientRequests/ExportToExcel", ALL), ("/Users", MANAGE), ("/Users/Managers", MANAGE), ("/Users/Create", MANAGE),
          ("/Users/Requests", MANAGE), ("/Teams", MANAGE), ("/Teams/Create", ADMIN), ("/SlaGenerator", ADMIN), ("/SlaGenerator/Data", ADMIN)]
 for path, allowed in PAGES:
     for role in ALL:

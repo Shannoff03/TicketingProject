@@ -1,0 +1,90 @@
+@model ClientRequestTracker.Models.ViewModels.PortalListViewModel
+@{
+    ViewData["Title"] = "My Tickets";
+    var q = Model.Query;
+    var tabs = new[] { ("active", "Open"), ("waiting", "Waiting for you"), ("closed", "Closed"), ("all", "All") };
+}
+
+<div class="page-head d-flex flex-column flex-md-row justify-content-between gap-3">
+    <div>
+        <h1 class="page-title mb-1">My Tickets</h1>
+        <div class="text-muted small">All support tickets for <strong>@Model.CompanyName</strong></div>
+    </div>
+    <a asp-action="Create" class="btn btn-fms-primary"><i class="bi bi-plus-lg"></i> Raise a Ticket</a>
+</div>
+
+<div class="fms-view-tabs">
+    @foreach (var (key, label) in tabs)
+    {
+        <a asp-action="Index" asp-route-view="@key" asp-route-search="@q.Search" class="fms-tab-link @(q.View == key ? "active" : "")">
+            @label <span class="tab-badge">@Model.ViewCounts.GetValueOrDefault(key, 0)</span>
+        </a>
+    }
+</div>
+
+<form asp-action="Index" method="get" class="mb-3">
+    <input type="hidden" name="view" value="@q.View" />
+    <div class="input-group" style="max-width: 420px;">
+        <input type="search" name="search" value="@q.Search" class="form-control" placeholder="Search by ticket number or title" aria-label="Search tickets" />
+        <button type="submit" class="btn btn-fms-secondary"><i class="bi bi-search"></i> Search</button>
+    </div>
+</form>
+
+<div class="fms-card">
+    @if (Model.Result.Items.Count == 0)
+    {
+        <div class="p-5 text-center">
+            <i class="bi bi-inbox fs-1 d-block mb-2 text-muted opacity-50"></i>
+            @if (q.Search != null)
+            {
+                <p class="fw-semibold mb-1">No tickets match your search</p>
+                <a asp-action="Index" asp-route-view="all">Show all tickets</a>
+            }
+            else
+            {
+                <p class="fw-semibold mb-1">Nothing here</p>
+                <p class="text-muted small mb-0">Raise a ticket when you need help from our support team.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr><th>Ticket</th><th>Title</th><th>Status</th><th>Priority</th><th>Raised by</th><th>Raised on</th><th>Last update</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in Model.Result.Items)
+                    {
+                        <tr>
+                            <td><a asp-action="Details" asp-route-id="@t.Id" class="fw-bold text-primary text-nowrap">@(t.RequestCode ?? $"#{t.Id}")</a></td>
+                            <td><a asp-action="Details" asp-route-id="@t.Id" class="text-dark fw-semibold">@t.Title</a></td>
+                            <td><span class="badge-status @TicketStatus.CssClass(t.Status)">@(t.Status == TicketStatus.WaitingForClient ? "Waiting for you" : t.Status)</span></td>
+                            <td><span class="badge-prio @TicketPriority.CssClass(t.Priority)">@t.Priority</span></td>
+                            <td class="small">@(t.RaisedByClient ? t.DisplayCreator : "FMS Tech Support")</td>
+                            <td class="tabular-nums small text-muted text-nowrap">@t.RequestDate.ToString("dd-MMM-yyyy")</td>
+                            <td class="small text-muted text-nowrap">@Text.Relative(t.UpdatedDate ?? t.RequestDate)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.Result.TotalPages > 1)
+        {
+            <nav class="p-3 border-top d-flex align-items-center justify-content-between" aria-label="Ticket pages">
+                <span class="text-muted small">Page @Model.Result.Page of @Model.Result.TotalPages</span>
+                <div class="d-flex gap-2">
+                    @if (Model.Result.Page > 1)
+                    {
+                        <a asp-action="Index" asp-route-view="@q.View" asp-route-search="@q.Search" asp-route-page="@(Model.Result.Page - 1)" class="btn btn-sm btn-fms-secondary">Previous</a>
+                    }
+                    @if (Model.Result.Page < Model.Result.TotalPages)
+                    {
+                        <a asp-action="Index" asp-route-view="@q.View" asp-route-search="@q.Search" asp-route-page="@(Model.Result.Page + 1)" class="btn btn-sm btn-fms-secondary">Next</a>
+                    }
+                </div>
+            </nav>
+        }
+    }
+</div>

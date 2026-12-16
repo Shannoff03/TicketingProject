@@ -20,22 +20,33 @@
     @if (CurrentUser.IsAuthenticated)
     {
         <!-- Primary FMS Tech Teal Navbar -->
-        <header>
+        <header class="fms-header">
             <nav class="fms-primary-nav">
-                <div class="container-fluid px-3 px-lg-4 d-flex align-items-center justify-content-between">
+                <div class="container-fluid fms-bar d-flex align-items-center justify-content-between">
                     
                     <!-- Left: Brand Logo & Title -->
-                    <div class="d-flex align-items-center gap-4">
-                        <a class="fms-brand" asp-controller="Dashboard" asp-action="Index">
-                            <img src="~/images/logo1.png" alt="FMS Tech Logo" class="fms-brand-logo" onerror="this.style.display='none'" />
-                            <div class="fms-brand-title">
-                                <span>FMS&#8226;TECH</span>
-                                <span class="fms-brand-subtitle">Smart Mobility Support</span>
-                            </div>
+                    <div class="d-flex align-items-center">
+                        <a class="fms-brand" asp-controller="@(CurrentUser.IsClient ? "Portal" : "Dashboard")" asp-action="Index">
+                            <picture><source media="(min-width: 1200px)" srcset="~/images/fmstech-logo-full.svg" /><img src="~/images/fmstech-logo-small.png" alt="FMS Tech" class="fms-brand-logo" /></picture>
                         </a>
 
                         <!-- Main Nav Links -->
-                        <div class="d-none d-md-flex align-items-center gap-1">
+                        @if (CurrentUser.IsClient)
+                        {
+                            var portalAction = ViewContext.RouteData.Values["controller"]?.ToString() == "Portal" ? ViewContext.RouteData.Values["action"]?.ToString() : "";
+                            @* Stays visible on phones, where clients have no other menu. *@
+                            <div class="d-flex align-items-center">
+                                <a class="fms-nav-link @(portalAction is "Index" or "Details" ? "active" : "")" asp-controller="Portal" asp-action="Index" title="My Tickets" aria-label="My Tickets">
+                                    <i class="bi bi-ticket-detailed"></i> <span class="d-none d-md-inline">My Tickets</span>
+                                </a>
+                                <a class="fms-nav-link @(portalAction == "Help" ? "active" : "")" asp-controller="Portal" asp-action="Help" title="Help" aria-label="Help">
+                                    <i class="bi bi-question-circle"></i> <span class="d-none d-md-inline">Help</span>
+                                </a>
+                            </div>
+                        }
+                        else
+                        {
+                        <div class="d-none d-md-flex align-items-center">
                             <a class="fms-nav-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")"
                                asp-controller="Home" asp-action="Index" title="Home">
                                 <i class="bi bi-house-door"></i> Home
@@ -70,7 +81,7 @@
                             @if (CurrentUser.IsAdmin)
                             {
                                 <div class="dropdown">
-                                    <button class="fms-nav-link dropdown-toggle border-0 bg-transparent @(ViewContext.RouteData.Values["controller"]?.ToString() == "Users" || ViewContext.RouteData.Values["controller"]?.ToString() == "Teams" ? "active" : "")" type="button" data-bs-toggle="dropdown" title="Users">
+                                    <button class="fms-nav-link dropdown-toggle border-0 @(ViewContext.RouteData.Values["controller"]?.ToString() == "Users" || ViewContext.RouteData.Values["controller"]?.ToString() == "Teams" ? "active" : "")" type="button" data-bs-toggle="dropdown" title="Users">
                                         <i class="bi bi-people-fill"></i> Users
                                     </button>
                                     <ul class="dropdown-menu shadow-sm">
@@ -100,13 +111,18 @@
                                                 <i class="bi bi-diagram-3 me-2 text-secondary"></i> Teams & Departments
                                             </a>
                                         </li>
+                                        <li>
+                                            <a class="dropdown-item" asp-controller="Companies" asp-action="Index">
+                                                <i class="bi bi-building me-2 text-primary"></i> Client Companies
+                                            </a>
+                                        </li>
                                     </ul>
                                 </div>
                             }
                             else if (CurrentUser.CanManage)
                             {
                                 <div class="dropdown">
-                                    <button class="fms-nav-link dropdown-toggle border-0 bg-transparent @(ViewContext.RouteData.Values["controller"]?.ToString() is "Users" or "Teams" ? "active" : "")" type="button" data-bs-toggle="dropdown" title="Users">
+                                    <button class="fms-nav-link dropdown-toggle border-0 @(ViewContext.RouteData.Values["controller"]?.ToString() is "Users" or "Teams" ? "active" : "")" type="button" data-bs-toggle="dropdown" title="Users">
                                         <i class="bi bi-people-fill"></i> Users
                                     </button>
                                     <ul class="dropdown-menu shadow-sm">
@@ -140,18 +156,27 @@
                                 </div>
                             }
                         </div>
+                        }
                     </div>
 
                     <!-- Right: Search, Quick Add & User Pill -->
                     <div class="d-flex align-items-center gap-3">
                         
                         <!-- Global Ticket Search Bar -->
-                        <form asp-controller="ClientRequests" asp-action="Index" method="get" class="d-none d-xxl-block position-relative">
-                            <input type="text" name="search" class="form-control form-control-sm rounded-pill pe-4"
-                                   placeholder="Search tickets, clients..."
-                                   style="width: 190px; background: rgba(255,255,255,0.9); border: none; font-size: 0.8rem;" />
-                            <i class="bi bi-search position-absolute end-0 top-50 translate-middle-y me-3 text-muted" style="font-size: 0.75rem;"></i>
+                        @if (!CurrentUser.IsClient)
+                        {
+                        <form asp-controller="ClientRequests" asp-action="Index" method="get" class="fms-search d-none d-xxl-block" role="search">
+                            <input type="text" name="search" placeholder="Search" aria-label="Search tickets and clients" title="Search tickets and clients" />
+                            <button type="submit" aria-label="Search"><i class="bi bi-search"></i></button>
                         </form>
+                        }
+                        else
+                        {
+                            @* Hidden on phones: the bar is too narrow, and My Tickets has the same button. *@
+                            <a asp-controller="Portal" asp-action="Create" class="btn btn-sm btn-light fw-bold text-dark rounded-pill px-3 shadow-sm d-none d-md-inline-flex align-items-center gap-1 text-nowrap">
+                                <i class="bi bi-plus-lg text-primary"></i> <span>Raise a Ticket</span>
+                            </a>
+                        }
 
                         @if (CurrentUser.CanWork)
                         {
@@ -167,20 +192,11 @@
                                     @CurrentUser.Initials
                                 </span>
                                 @* Name shows only on wide screens: below 1200px it pushed the top bar past the screen edge. *@
-                                <div class="d-none d-xl-flex flex-column text-start" style="line-height: 1.1; max-width: 180px;">
-                                    <span class="fw-semibold text-truncate" style="font-size: 0.85rem;" title="@CurrentUser.FullName">@CurrentUser.FullName</span>
-                                    <span class="badge badge-role p-0 text-white opacity-75" style="font-size: 0.65rem;">@CurrentUser.Role</span>
-                                </div>
+                                <span class="d-none d-xl-inline-block fw-semibold text-truncate" style="font-size: 0.85rem; max-width: 180px;" title="@CurrentUser.FullName">@CurrentUser.FullName</span>
                             </button>
                             <ul class="dropdown-menu dropdown-menu-end shadow-lg border-0 py-2 mt-2" style="min-width: 210px; border-radius: var(--radius-md);">
                                 <li class="px-3 py-2 border-bottom">
-                                    <div class="fw-bold text-dark">@CurrentUser.FullName</div>
-                                    <div class="text-muted small">@@@CurrentUser.Username</div>
-                                    <div class="mt-1">
-                                        <span class="badge @(CurrentUser.Role switch { Roles.Admin => "role-admin", Roles.Manager => "role-manager", Roles.Agent => "role-agent", _ => "role-viewer" })">
-                                            @CurrentUser.Role
-                                        </span>
-                                    </div>
+                                    <div class="fw-bold text-dark text-break">@CurrentUser.FullName</div>
                                 </li>
                                 <li>
                                     <a class="dropdown-item py-2" asp-controller="Account" asp-action="Profile">
@@ -188,9 +204,18 @@
                                     </a>
                                 </li>
                                 <li>
-                                    <a class="dropdown-item py-2" asp-controller="Account" asp-action="HowToUse">
-                                        <i class="bi bi-book-half me-2 text-info"></i> How to Use Guide
-                                    </a>
+                                    @if (CurrentUser.IsClient)
+                                    {
+                                        <a class="dropdown-item py-2" asp-controller="Portal" asp-action="Export">
+                                            <i class="bi bi-file-earmark-excel me-2 text-success"></i> Export All
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <a class="dropdown-item py-2" asp-controller="ClientRequests" asp-action="ExportToExcel" asp-route-view="all">
+                                            <i class="bi bi-file-earmark-excel me-2 text-success"></i> Export All
+                                        </a>
+                                    }
                                 </li>
                                 <li>
                                     <a class="dropdown-item py-2" asp-controller="Account" asp-action="ChangePassword">
@@ -213,30 +238,25 @@
             </nav>
 
             <!-- Secondary Sub-Navbar / Quick Context Bar -->
+            @if (!CurrentUser.IsClient)
+            {
             <div class="fms-sub-nav d-none d-md-flex justify-content-end">
                 <ul class="fms-sub-links">
                     <li><a asp-controller="ClientRequests" asp-action="Index" asp-route-view="mine"><i class="bi bi-person-check"></i> My Queue</a></li>
                     <li><a asp-controller="ClientRequests" asp-action="Index" asp-route-view="overdue"><i class="bi bi-exclamation-triangle text-danger"></i> SLA Breaches</a></li>
-                    @if (CurrentUser.CanManage)
-                    {
-                        <li><a asp-controller="ClientRequests" asp-action="ExportToExcel"><i class="bi bi-file-earmark-excel text-success"></i> Export All</a></li>
-                    }
                 </ul>
             </div>
+            }
         </header>
     }
     else
     {
         <!-- Public Header for Landing & Home Page -->
-        <header>
+        <header class="fms-header">
             <nav class="fms-primary-nav">
-                <div class="container-fluid px-3 px-lg-4 d-flex align-items-center justify-content-between">
+                <div class="container-fluid fms-bar d-flex align-items-center justify-content-between">
                     <a class="fms-brand" asp-controller="Home" asp-action="Index">
-                        <img src="~/images/logo1.png" alt="FMS Tech Logo" class="fms-brand-logo" onerror="this.style.display='none'" />
-                        <div class="fms-brand-title">
-                            <span>FMS&#8226;TECH</span>
-                            <span class="fms-brand-subtitle">Smart Mobility Support</span>
-                        </div>
+                        <picture><source media="(min-width: 1200px)" srcset="~/images/fmstech-logo-full.svg" /><img src="~/images/fmstech-logo-small.png" alt="FMS Tech" class="fms-brand-logo" /></picture>
                     </a>
 
 

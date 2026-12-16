@@ -10,7 +10,7 @@
     .uf-step {
         width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
         display: inline-flex; align-items: center; justify-content: center;
-        background: var(--fms-primary-subtle); color: var(--fms-primary-dark);
+        background: var(--fms-primary-subtle); color: #40949f;
         font-weight: 700; font-size: 0.85rem;
     }
     .uf-section-title { font-weight: 600; font-size: 0.98rem; color: #0f172a; margin: 0; }
@@ -32,7 +32,7 @@
         display: flex; justify-content: flex-end; gap: 0.5rem;
         padding: 1rem 1.75rem; background: #f8fafc; border-top: 1px solid var(--fms-border);
     }
-    .uf-side { position: sticky; top: 1rem; }
+    .uf-side { position: sticky; top: 116px; }
     .uf-role { display: flex; gap: 0.75rem; padding: 0.8rem 0; border-bottom: 1px solid #f1f5f9; }
     .uf-role:last-child { border-bottom: 0; padding-bottom: 0; }
     .uf-role-icon {
@@ -48,19 +48,9 @@
     }
 </style>
 
-<div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+<div class="page-head d-flex flex-wrap justify-content-between gap-3">
     <div>
         <h1 class="page-title mb-1">@(Model.IsManagerMode ? "Register Team Member" : "Register / Add User")</h1>
-        <div class="text-muted small">
-            @if (Model.IsManagerMode)
-            {
-                <span>Register an employee under your direct supervision. Department: <strong>@(Model.TeamName ?? "Your Department")</strong></span>
-            }
-            else
-            {
-                <span>Create a user account with a role, a team and a reporting manager.</span>
-            }
-        </div>
     </div>
     <a asp-action="Index" class="btn btn-fms-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back to Users</a>
 </div>
@@ -128,7 +118,16 @@
                             <select asp-for="Role" asp-items="Model.RoleOptions" class="form-select" required></select>
                             <span asp-validation-for="Role" class="text-danger small"></span>
                         </div>
-                        <div class="col-md-4">
+                        @if (!Model.IsManagerMode)
+                        {
+                            <div class="col-md-8" data-role-show="client">
+                                <label asp-for="CompanyId" class="form-label required">Company</label>
+                                <select asp-for="CompanyId" asp-items="Model.CompanyOptions" class="form-select"></select>
+                                <span asp-validation-for="CompanyId" class="text-danger small"></span>
+                                <div class="form-text small">The client sees every ticket of this company. <a asp-controller="Companies" asp-action="Create">Add a company</a></div>
+                            </div>
+                        }
+                        <div class="col-md-4" data-role-show="staff">
                             <label class="form-label">Team / Department</label>
                             @if (Model.IsManagerMode)
                             {
@@ -145,7 +144,7 @@
                                 <span asp-validation-for="TeamId" class="text-danger small"></span>
                             }
                         </div>
-                        <div class="col-md-4">
+                        <div class="col-md-4" data-role-show="staff">
                             <label class="form-label">Reporting Manager</label>
                             @if (Model.IsManagerMode)
                             {
@@ -250,9 +249,18 @@
                                 <div class="uf-role-text">Full system administration, user and team setup.</div>
                             </div>
                         </div>
+                        <div class="uf-role">
+                            <span class="uf-role-icon role-client"><i class="bi bi-building"></i></span>
+                            <div>
+                                <div class="uf-role-name">Client</div>
+                                <div class="uf-role-text">External user. Raises and follows their own company's tickets in the portal. Has a company instead of a manager.</div>
+                            </div>
+                        </div>
                     }
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<partial name="_RoleFieldsScript" />

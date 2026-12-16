@@ -35,6 +35,12 @@ namespace ClientRequestTracker.Data
         }
     }
 
+    public static class SqlErrors
+    {
+        /// <summary>True when a unique index refused the row, for example when two people save the same name at once.</summary>
+        public static bool IsDuplicateKey(this SqlException e) => e.Number is 2601 or 2627;
+    }
+
     /// <summary>
     /// Runs the embedded idempotent schema script and seeds the first admin account.
     /// </summary>

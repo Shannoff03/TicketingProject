@@ -1,7 +1,6 @@
 @model ClientRequestTracker.Models.AppUser
 @{
     ViewData["Title"] = "My Profile - " + Model.FullName;
-    var isAdmin = ViewBag.IsAdmin == true;
     var canManage = ViewBag.CanManage == true;
     var canWork = ViewBag.CanWork == true;
 }
@@ -9,7 +8,7 @@
 <div class="row g-4">
     <!-- Left Column: User Card & Quick Actions -->
     <div class="col-lg-4">
-        <div class="fms-card mb-4 text-center p-4">
+        <div class="fms-card h-100 d-flex flex-column justify-content-center text-center p-4">
             <div class="d-flex justify-content-center mb-3">
                 <span class="user-avatar-circle shadow" style="width: 80px; height: 80px; font-size: 2rem; background: @Text.AvatarColor(Model.FullName);">
                     @Text.Initials(Model.FullName)
@@ -24,12 +23,14 @@
                     Roles.Admin => "role-admin",
                     Roles.Manager => "role-manager",
                     Roles.Agent => "role-agent",
+                    Roles.Client => "role-client",
                     _ => "role-viewer"
                 }) px-3 py-2 fs-6">
                     <i class="bi @(Model.Role switch {
                         Roles.Admin => "bi-shield-lock-fill",
                         Roles.Manager => "bi-briefcase-fill",
                         Roles.Agent => "bi-headset",
+                        Roles.Client => "bi-building",
                         _ => "bi-eye-fill"
                     }) me-1"></i> @Model.Role
                 </span>
@@ -40,271 +41,61 @@
                     Roles.Admin => "Full governance over user accounts, permissions, teams, and audit records.",
                     Roles.Manager => "Queue oversight, staff management, ticket assignments, and performance monitoring.",
                     Roles.Agent => "Direct ticket execution: updating progress, posting comments, and attaching diagnostics.",
+                    Roles.Client => "Raises and follows support tickets for your company.",
                     _ => "Read-only inspection of dashboards, tickets, and SLA health."
                 })
             </div>
 
             <div class="d-grid gap-2">
-                <a asp-action="HowToUse" class="btn btn-fms-primary btn-sm py-2">
-                    <i class="bi bi-book-half me-1"></i> How to Use Guide for @Model.Role
+                <a asp-action="HowToUse" class="btn btn-fms-primary btn-sm py-2 justify-content-center">
+                    <i class="bi bi-book-half me-1"></i> @(Model.Role == Roles.Client ? "Portal Help" : $"How to Use Guide for {Model.Role}")
                 </a>
-                <a asp-action="ChangePassword" class="btn btn-fms-secondary btn-sm py-2">
+                <a asp-action="ChangePassword" class="btn btn-fms-secondary btn-sm py-2 justify-content-center">
                     <i class="bi bi-key me-1"></i> Change Password
                 </a>
                 @if (canWork)
                 {
-                    <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="mine" class="btn btn-fms-secondary btn-sm py-2">
+                    <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="mine" class="btn btn-fms-secondary btn-sm py-2 justify-content-center">
                         <i class="bi bi-person-check me-1"></i> Open My Ticket Queue
                     </a>
                 }
                 @if (canManage)
                 {
-                    <a asp-controller="Users" asp-action="Index" class="btn btn-fms-secondary btn-sm py-2">
+                    <a asp-controller="Users" asp-action="Index" class="btn btn-fms-secondary btn-sm py-2 justify-content-center">
                         <i class="bi bi-people me-1"></i> View Staff Roster
                     </a>
                 }
             </div>
         </div>
-
-        <!-- Account Security Summary Box -->
-        <div class="fms-card p-3">
-            <h6 class="fw-bold text-dark mb-3">
-                <i class="bi bi-shield-check text-success me-1"></i> Security & Session
-            </h6>
-            <ul class="list-unstyled mb-0 small">
-                <li class="d-flex justify-content-between py-2 border-bottom">
-                    <span class="text-muted">Account Status:</span>
-                    <span class="badge bg-success-subtle text-success border">Active</span>
-                </li>
-                <li class="d-flex justify-content-between py-2 border-bottom">
-                    <span class="text-muted">Registered On:</span>
-                    <span class="fw-semibold text-dark">@Model.CreatedDate.ToString("dd-MMM-yyyy")</span>
-                </li>
-                <li class="d-flex justify-content-between py-2">
-                    <span class="text-muted">Last Sign-In:</span>
-                    <span class="fw-semibold text-dark">@(Model.LastLoginDate.HasValue ? Text.Relative(Model.LastLoginDate.Value) : "First Session")</span>
-                </li>
-            </ul>
-        </div>
     </div>
 
-    <!-- Right Column: Profile Details & Embedded Quick Guide -->
-    <div class="col-lg-8">
-        <!-- Profile Details Card -->
-        <div class="fms-card mb-4 p-4">
-            <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom">
-                <h5 class="fw-bold mb-0 text-dark">
-                    <i class="bi bi-person-vcard text-primary me-2"></i> Profile & Organization Information
-                </h5>
-                <span class="badge bg-light text-muted border">ID: #@Model.Id</span>
-            </div>
-
-            <div class="row g-3">
-                <div class="col-sm-6">
-                    <label class="form-label small text-muted mb-1">Full Legal Name</label>
-                    <div class="fw-bold text-dark fs-6">@Model.FullName</div>
-                </div>
-
-                <div class="col-sm-6">
-                    <label class="form-label small text-muted mb-1">Username / Login Handle</label>
-                    <div><code>@Model.Username</code></div>
-                </div>
-
-                <div class="col-sm-6">
-                    <label class="form-label small text-muted mb-1">Email Address</label>
-                    <div class="fw-semibold text-dark">
-                        @if (!string.IsNullOrEmpty(Model.Email))
-                        {
-                            <a href="mailto:@Model.Email" class="text-decoration-none">@Model.Email</a>
-                        }
-                        else
-                        {
-                            <span class="text-muted italic">No email address on file</span>
-                        }
-                    </div>
-                </div>
-
-                <div class="col-sm-6">
-                    <label class="form-label small text-muted mb-1">Assigned Department / Team</label>
-                    <div>
-                        @if (!string.IsNullOrEmpty(Model.TeamName))
-                        {
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
-                                <i class="bi bi-diagram-3-fill me-1"></i> @Model.TeamName
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-light text-muted border">General / Unassigned</span>
-                        }
-                    </div>
-                </div>
-
-                <div class="col-sm-6">
-                    <label class="form-label small text-muted mb-1">Reporting Manager</label>
-                    <div class="fw-semibold text-dark">
-                        @if (!string.IsNullOrEmpty(Model.ManagerName))
-                        {
-                            <i class="bi bi-person-badge text-muted me-1"></i> @Model.ManagerName
-                        }
-                        else
-                        {
-                            <span class="text-muted">Top-Level Management</span>
-                        }
-                    </div>
-                </div>
-
-                <div class="col-sm-6">
-                    <label class="form-label small text-muted mb-1">System Permissions Level</label>
-                    <div>
-                        <span class="badge bg-secondary-subtle text-secondary border">
-                            <i class="bi bi-key-fill me-1"></i> Level: @Model.Role
-                        </span>
-                    </div>
-                </div>
-            </div>
+    <!-- Right Column: both cards use the same header and row layout, and together match the height of the left card -->
+    <div class="col-lg-8 d-flex flex-column gap-4">
+        <div class="fms-card flex-grow-1">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0"><i class="bi bi-person-vcard text-primary me-2"></i>Profile Information</h2></div>
+            <dl class="profile-rows">
+                <div><dt>Full name</dt><dd>@Model.FullName</dd></div>
+                <div><dt>Username</dt><dd>@Model.Username</dd></div>
+                <div><dt>Email</dt><dd>@(string.IsNullOrEmpty(Model.Email) ? "Not set" : Model.Email)</dd></div>
+                @if (Model.Role == Roles.Client)
+                {
+                    <div><dt>Company</dt><dd>@Model.CompanyName</dd></div>
+                }
+                else
+                {
+                    <div><dt>Team</dt><dd>@(string.IsNullOrEmpty(Model.TeamName) ? "Not assigned" : Model.TeamName)</dd></div>
+                    <div><dt>Reporting manager</dt><dd>@(string.IsNullOrEmpty(Model.ManagerName) ? "None" : Model.ManagerName)</dd></div>
+                }
+            </dl>
         </div>
 
-        <!-- Embedded Visual Role Guide Preview Card -->
-        <div class="fms-card p-4">
-            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3 pb-2 border-bottom">
-                <div>
-                    <h5 class="fw-bold mb-1 text-dark">
-                        <i class="bi bi-lightbulb-fill text-warning me-2"></i> How to Use FMS Tech — Quick Cheat Sheet
-                    </h5>
-                    <div class="text-muted small">Simplified 3-step daily workflow designed specifically for your <strong>@Model.Role</strong> role.</div>
-                </div>
-                <a asp-action="HowToUse" class="btn btn-sm btn-fms-primary text-nowrap">
-                    <i class="bi bi-arrow-up-right me-1"></i> Open Full Visual Guide
-                </a>
-            </div>
-
-            <!-- Role-Specific Visual Steps -->
-            @if (Model.Role == Roles.Agent)
-            {
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-primary rounded-circle p-2" style="width: 28px; height: 28px;">1</span>
-                                <strong class="text-dark">Open My Queue</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Click <strong>My Queue</strong> in the top sub-bar to see tickets assigned directly to you.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-warning text-dark rounded-circle p-2" style="width: 28px; height: 28px;">2</span>
-                                <strong class="text-dark">Update & Work</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Change status to <strong>In Progress</strong>, post progress comments, and attach logs or screenshots.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-success rounded-circle p-2" style="width: 28px; height: 28px;">3</span>
-                                <strong class="text-dark">Complete Ticket</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Once tested and confirmed, set status to <strong>Completed</strong> to finalize the request.</p>
-                        </div>
-                    </div>
-                </div>
-            }
-            else if (Model.Role == Roles.Manager)
-            {
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-primary rounded-circle p-2" style="width: 28px; height: 28px;">1</span>
-                                <strong class="text-dark">Oversee Queue</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Monitor all department tickets, spot SLA breaches, and reassign tickets to available engineers.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-warning text-dark rounded-circle p-2" style="width: 28px; height: 28px;">2</span>
-                                <strong class="text-dark">Manage Team Staff</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Under <strong>Users</strong>, register new department staff, review access requests, or adjust credentials.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-success rounded-circle p-2" style="width: 28px; height: 28px;">3</span>
-                                <strong class="text-dark">Notes & Reports</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Use <strong>Internal staff notes</strong> for private discussion, and export real-time Excel summaries.</p>
-                        </div>
-                    </div>
-                </div>
-            }
-            else if (Model.Role == Roles.Admin)
-            {
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-danger rounded-circle p-2" style="width: 28px; height: 28px;">1</span>
-                                <strong class="text-dark">Staff Governance</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Under <strong>Users</strong>, manage system-wide accounts, assign roles, departments, and reporting managers.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-primary rounded-circle p-2" style="width: 28px; height: 28px;">2</span>
-                                <strong class="text-dark">Team Queues</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Under <strong>Teams & Departments</strong>, configure operational queues and review assigned staff members.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-success rounded-circle p-2" style="width: 28px; height: 28px;">3</span>
-                                <strong class="text-dark">Security & Archive</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Approve access requests, reset credentials, and archive or restore completed tickets.</p>
-                        </div>
-                    </div>
-                </div>
-            }
-            else
-            {
-                <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-info text-dark rounded-circle p-2" style="width: 28px; height: 28px;">1</span>
-                                <strong class="text-dark">Dashboard Metrics</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Review visual charts, resolution speed, and department performance indicators on the Dashboard.</p>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="p-3 rounded-3 border bg-light h-100">
-                            <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="badge bg-primary rounded-circle p-2" style="width: 28px; height: 28px;">2</span>
-                                <strong class="text-dark">Read-Only Ticket Auditing</strong>
-                            </div>
-                            <p class="small text-muted mb-0">Open any ticket to inspect problem summaries, client requirements, and historical event logs.</p>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            <div class="mt-3 text-end">
-                <a asp-action="HowToUse" class="btn btn-link btn-sm text-decoration-none fw-semibold">
-                    View complete visual guide with interactive diagrams & FAQs <i class="bi bi-arrow-right ms-1"></i>
-                </a>
-            </div>
+        <div class="fms-card">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0"><i class="bi bi-shield-check text-success me-2"></i>Account &amp; Sign-In</h2></div>
+            <dl class="profile-rows">
+                <div><dt>Account status</dt><dd><span class="badge bg-success-subtle text-success border">Active</span></dd></div>
+                <div><dt>Registered on</dt><dd>@Model.CreatedDate.ToString("dd-MMM-yyyy")</dd></div>
+                <div><dt>Last sign-in</dt><dd>@(Model.LastLoginDate.HasValue ? Text.Relative(Model.LastLoginDate.Value) : "First session")</dd></div>
+            </dl>
         </div>
     </div>
 </div>

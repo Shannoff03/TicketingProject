@@ -6,7 +6,7 @@
     var recentTickets = ViewBag.RecentTickets as IReadOnlyList<ClientRequest> ?? Array.Empty<ClientRequest>();
 }
 
-<div class="mb-4">
+<div class="page-head">
     <h1 class="page-title">Dashboard</h1>
 </div>
 
@@ -17,7 +17,7 @@
     <!-- 1. Active Tickets (Merged My Queue & Active Queue) -->
     <div class="col-sm-6 col-xl-3">
         <a asp-controller="ClientRequests" asp-action="Index" asp-route-view="active" class="text-decoration-none">
-            <div class="kpi-card hover-lift" style="--kpi-color: #3b8e99; --kpi-bg: #e6f4f6;">
+            <div class="kpi-card hover-lift" style="--kpi-color: #40949f; --kpi-bg: #e6f4f6;">
                 <div class="kpi-label">
                     <span>Active Tickets</span>
                     <span class="kpi-icon-pill"><i class="bi bi-ticket-detailed-fill"></i></span>
@@ -479,8 +479,8 @@
                         {
                             label: 'Tickets Inflow',
                             data: trendCreated,
-                            borderColor: '#3b8e99',
-                            backgroundColor: 'rgba(59, 142, 153, 0.1)',
+                            borderColor: '#40949f',
+                            backgroundColor: 'rgba(64, 148, 159, 0.1)',
                             fill: true,
                             tension: 0.35,
                             borderWidth: 2,

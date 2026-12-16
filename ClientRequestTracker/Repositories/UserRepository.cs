@@ -25,7 +25,11 @@ namespace ClientRequestTracker.Repositories
         Task<AppUser?> GetAsync(int id);
         Task<AppUser?> GetByUsernameAsync(string username);
         Task<bool> UsernameExistsAsync(string username, int excludeId = 0);
-        Task<int> CreateAsync(AppUser user);
+        /// <summary>
+        /// Adds the account and, when it comes from an access request, approves that request in the same transaction.
+        /// Returns null, and adds nothing, when the request is no longer pending.
+        /// </summary>
+        Task<int?> CreateAsync(AppUser user, int? fromRequestId = null);
         Task UpdateAsync(AppUser user);
         Task RemoveFromTeamAsync(int userId);
         Task SetActiveStatusAsync(int userId, bool isActive);
@@ -43,7 +47,7 @@ namespace ClientRequestTracker.Repositories
 
     public sealed class UserRepository : IUserRepository
     {
-        private const string AssignableCacheKey = "users:assignable";
+        internal const string AssignableCacheKey = "users:assignable";
         private readonly IDbConnectionFactory _db;
         private readonly IMemoryCache _cache;
 
@@ -56,10 +60,12 @@ namespace ClientRequestTracker.Repositories
         private const string Select = @"
             SELECT u.Id, u.Username, u.FullName, u.Email, u.PasswordHash, u.Role, u.TeamId, t.Name AS TeamName,
                    u.CreatedByUserId, u.ManagerUserId, m.FullName AS ManagerName,
+                   u.CompanyId, co.Name AS CompanyName, CAST(ISNULL(co.IsActive, 0) AS BIT) AS CompanyIsActive,
                    u.IsActive, u.MustChangePassword, u.SecurityStamp, u.LastLoginDate, u.CreatedDate
             FROM dbo.Users u
             LEFT JOIN dbo.Teams t ON t.Id = u.TeamId
-            LEFT JOIN dbo.Users m ON m.Id = u.ManagerUserId";
+            LEFT JOIN dbo.Users m ON m.Id = u.ManagerUserId
+            LEFT JOIN dbo.Companies co ON co.Id = u.CompanyId";
 
         public async Task<IReadOnlyList<AppUser>> GetAllAsync(
             string? search = null,
@@ -77,17 +83,19 @@ namespace ClientRequestTracker.Repositories
                 WITH UserRoster AS (
                     SELECT u.Id, u.Username, u.FullName, u.Email, u.Role, u.TeamId, t.Name AS TeamName,
                            u.CreatedByUserId, u.ManagerUserId, m.FullName AS ManagerName,
+                           u.CompanyId, co.Name AS CompanyName, CAST(ISNULL(co.IsActive, 0) AS BIT) AS CompanyIsActive,
                            u.IsActive, u.MustChangePassword, u.LastLoginDate, u.CreatedDate,
                            (SELECT COUNT(*) FROM dbo.ClientRequests r
                             WHERE r.AssignedToUserId = u.Id AND r.IsArchived = 0 AND r.Status NOT IN ('Completed','Rejected')) AS OpenTicketCount
                     FROM dbo.Users u
                     LEFT JOIN dbo.Teams t ON t.Id = u.TeamId
                     LEFT JOIN dbo.Users m ON m.Id = u.ManagerUserId
+                    LEFT JOIN dbo.Companies co ON co.Id = u.CompanyId
                     WHERE 1 = 1";
 
             if (!string.IsNullOrWhiteSpace(search))
             {
-                sql += " AND (u.FullName LIKE @Search OR u.Username LIKE @Search OR u.Email LIKE @Search)";
+                sql += " AND (u.FullName LIKE @Search OR u.Username LIKE @Search OR u.Email LIKE @Search OR co.Name LIKE @Search)";
             }
 
             if (!string.IsNullOrWhiteSpace(role))
@@ -159,13 +167,13 @@ namespace ClientRequestTracker.Repositories
 
             if (scopedManagerUserId.HasValue)
             {
-                // Manager can only see users assigned to him, created by him, or on his team (excluding Admins and other Managers)
+                // Manager can only see users assigned to him, created by him, or on his team (excluding Admins, other Managers and client accounts)
                 sql += @" AND (
                             u.ManagerUserId = @ScopedManagerUserId 
                             OR u.CreatedByUserId = @ScopedManagerUserId 
                             OR (u.TeamId = @ScopedTeamId AND @ScopedTeamId IS NOT NULL)
                          )
-                         AND u.Role NOT IN ('Admin', 'Manager')";
+                         AND u.Role NOT IN ('Admin', 'Manager', 'Client')";
             }
 
             sql += @")
@@ -274,14 +282,24 @@ namespace ClientRequestTracker.Repositories
                 new { Username = username.Trim(), Id = excludeId }) > 0;
         }
 
-        public async Task<int> CreateAsync(AppUser u)
+        public async Task<int?> CreateAsync(AppUser u, int? fromRequestId = null)
         {
             const string sql = @"
-                INSERT INTO dbo.Users (Username, FullName, Email, PasswordHash, Role, TeamId, CreatedByUserId, ManagerUserId, IsActive, MustChangePassword)
-                VALUES (@Username, @FullName, @Email, @PasswordHash, @Role, @TeamId, @CreatedByUserId, @ManagerUserId, @IsActive, @MustChangePassword);
+                INSERT INTO dbo.Users (Username, FullName, Email, PasswordHash, Role, TeamId, CompanyId, CreatedByUserId, ManagerUserId, IsActive, MustChangePassword)
+                VALUES (@Username, @FullName, @Email, @PasswordHash, @Role, @TeamId, @CompanyId, @CreatedByUserId, @ManagerUserId, @IsActive, @MustChangePassword);
                 SELECT CAST(SCOPE_IDENTITY() AS INT);";
             await using var con = await _db.OpenAsync();
-            var id = await con.ExecuteScalarAsync<int>(sql, u);
+            await using var tx = await con.BeginTransactionAsync();
+            if (fromRequestId.HasValue && await con.ExecuteAsync(@"
+                    UPDATE dbo.AccountRequests
+                    SET Status = 'Approved', ProcessedByUserId = @ActorId, ProcessedDate = SYSDATETIME(), AdminNotes = @Notes
+                    WHERE Id = @Id AND Status = 'Pending';",
+                    new { Id = fromRequestId, ActorId = u.CreatedByUserId, Notes = $"Account '{u.Username}' provisioned." }, tx) == 0)
+            {
+                return null;
+            }
+            var id = await con.ExecuteScalarAsync<int>(sql, u, tx);
+            await tx.CommitAsync();
             // No legacy name linking here: a new account must not inherit tickets by name.
             _cache.Remove(AssignableCacheKey);
             return id;
@@ -293,7 +311,7 @@ namespace ClientRequestTracker.Repositories
             const string sql = @"
                 UPDATE dbo.Users SET
                     Username = @Username, FullName = @FullName, Email = @Email, Role = @Role,
-                    TeamId = @TeamId, ManagerUserId = @ManagerUserId, IsActive = @IsActive, SecurityStamp = NEWID()
+                    TeamId = @TeamId, CompanyId = @CompanyId, ManagerUserId = @ManagerUserId, IsActive = @IsActive, SecurityStamp = NEWID()
                 WHERE Id = @Id;";
             await using var con = await _db.OpenAsync();
             await con.ExecuteAsync(sql, u);
@@ -339,11 +357,15 @@ namespace ClientRequestTracker.Repositories
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2);
                 await using var con = await _db.OpenAsync();
                 return await con.QuerySingleOrDefaultAsync<UserSecurityInfo>(
-                    "SELECT IsActive, SecurityStamp, Role FROM dbo.Users WHERE Id = @Id;", new { Id = userId });
+                    // A client is active only while their company is.
+                    @"SELECT CAST(CASE WHEN u.IsActive = 1 AND (u.Role <> 'Client' OR co.IsActive = 1) THEN 1 ELSE 0 END AS BIT) AS IsActive,
+                             u.SecurityStamp, u.Role
+                      FROM dbo.Users u LEFT JOIN dbo.Companies co ON co.Id = u.CompanyId
+                      WHERE u.Id = @Id;", new { Id = userId });
             });
         }
 
-        private static string SecurityCacheKey(int id) => $"users:sec:{id}";
+        internal static string SecurityCacheKey(int id) => $"users:sec:{id}";
     }
 
     public interface ITeamRepository

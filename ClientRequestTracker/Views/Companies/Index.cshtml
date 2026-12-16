@@ -1,0 +1,107 @@
+@model ClientRequestTracker.Models.ViewModels.CompaniesViewModel
+@{
+    ViewData["Title"] = "Client Companies";
+    var active = Model.Companies.Where(c => c.IsActive).ToList();
+}
+
+<div class="page-head d-flex flex-column flex-md-row justify-content-between gap-3">
+    <div>
+        <h1 class="page-title mb-1">Client Companies</h1>
+        <div class="text-muted small">Users of a company can raise tickets and see all of that company's tickets.</div>
+    </div>
+    <a asp-action="Create" class="btn btn-fms-primary btn-sm"><i class="bi bi-plus-lg"></i> Add Company</a>
+</div>
+
+<div class="fms-card mb-4">
+    @if (Model.Companies.Count == 0)
+    {
+        <div class="p-5 text-center text-muted">
+            <i class="bi bi-building fs-1 d-block mb-2 opacity-50"></i>
+            <p class="fw-semibold mb-1">No companies yet</p>
+            <p class="small mb-0">Add a company, then add its users.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr><th>Company</th><th>Status</th><th>Active users</th><th>Open tickets</th><th>All tickets</th><th class="text-end">Actions</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Companies)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@c.Name</td>
+                            <td><span class="badge border @(c.IsActive ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">@(c.IsActive ? "Active" : "Inactive")</span></td>
+                            <td class="tabular-nums">@c.UserCount</td>
+                            <td class="tabular-nums">@c.OpenTicketCount</td>
+                            <td class="tabular-nums">@c.TicketCount</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex gap-1">
+                                    @if (c.IsActive)
+                                    {
+                                        <a asp-action="AddUser" asp-route-id="@c.Id" class="btn btn-sm btn-fms-secondary"><i class="bi bi-person-plus me-1"></i>Add user</a>
+                                    }
+                                    <a asp-controller="Users" asp-action="Index" asp-route-role="@Roles.Client" asp-route-search="@c.Name" class="btn btn-sm btn-fms-secondary"><i class="bi bi-people me-1"></i>Users</a>
+                                    <a asp-controller="ClientRequests" asp-action="Index" asp-route-companyId="@c.Id" asp-route-view="all" class="btn btn-sm btn-fms-secondary"><i class="bi bi-ticket-detailed me-1"></i>Tickets</a>
+                                    <a asp-action="Edit" asp-route-id="@c.Id" class="btn btn-sm btn-fms-secondary"><i class="bi bi-pencil me-1"></i>Edit</a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (Model.Unlinked.Count > 0)
+{
+    <h2 class="h5 fw-bold mb-1">Tickets not linked to a company</h2>
+    <p class="text-muted small">
+        Only staff can see these tickets. Linking shows them to every user of the company, with all their files and all comments that are not internal notes.
+        Check them before you link.
+    </p>
+    <div class="fms-card">
+        <div class="table-responsive">
+            <table class="fms-table">
+                <thead>
+                    <tr><th>Client name on the ticket</th><th>Tickets</th><th>Comments clients would see</th><th>Files clients would see</th><th>Link to</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var n in Model.Unlinked)
+                    {
+                        <tr>
+                            <td><a asp-controller="ClientRequests" asp-action="Index" asp-route-search="@n.ClientName" asp-route-view="all" class="fw-semibold">@n.ClientName</a></td>
+                            <td class="tabular-nums">@n.TicketCount</td>
+                            <td class="tabular-nums">@n.PublicCommentCount</td>
+                            <td class="tabular-nums">@n.AttachmentCount</td>
+                            <td>
+                                @if (active.Count == 0)
+                                {
+                                    <span class="text-muted small">Add a company first</span>
+                                }
+                                else
+                                {
+                                    <form asp-action="Link" method="post" class="d-flex gap-2 m-0"
+                                          onsubmit="return confirm('Show these tickets to every user of the chosen company?');">
+                                        <input type="hidden" name="clientName" value="@n.ClientName" />
+                                        <select name="companyId" class="form-select form-select-sm" required aria-label="Company">
+                                            <option value="">Choose...</option>
+                                            @foreach (var c in active)
+                                            {
+                                                <option value="@c.Id" selected="@(string.Equals(c.Name, n.ClientName, StringComparison.OrdinalIgnoreCase))">@c.Name</option>
+                                            }
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-fms-primary">Link</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

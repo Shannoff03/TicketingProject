@@ -3,8 +3,7 @@ Read-only except logins/logouts and form posts that must fail validation."""
 import http.cookiejar, re, sys, time, urllib.request, urllib.parse, urllib.error, json
 from concurrent.futures import ThreadPoolExecutor
 
-BASE = "http://localhost:5237"
-from sec_test_lib import ACCOUNTS  # passwords come from environment variables
+from sec_test_lib import ACCOUNTS, BASE  # passwords come from environment variables
 results = []
 
 def rec(area, name, ok, detail=""):
@@ -91,7 +90,7 @@ rec("Redirect", "login returnUrl cannot leave site", "evil.example.com" not in h
 # ---- 5. authorization by role ----
 matrix = [
     ("viewer", "/ClientRequests/Create", False), ("viewer", "/Users", False), ("viewer", "/Teams", False),
-    ("viewer", "/ClientRequests/Archived", False), ("viewer", "/ClientRequests/ExportToExcel", False),
+    ("viewer", "/ClientRequests/Archived", False), ("viewer", "/ClientRequests/ExportToExcel", True),
     ("employee", "/Users", False), ("employee", "/Teams/Create", False), ("employee", "/ClientRequests/Archived", False),
     ("manager", "/Teams/Create", False), ("manager", "/Users", True), ("employee", "/ClientRequests/Create", True),
     ("viewer", "/Dashboard", True), ("viewer", "/ClientRequests", True),

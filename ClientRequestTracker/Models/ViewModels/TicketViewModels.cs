@@ -9,6 +9,11 @@ namespace ClientRequestTracker.Models.ViewModels
     public class TicketQuery
     {
         public const int MaxPageSize = 100;
+        private const int MaxPage = 1_000_000; // keeps (Page - 1) * PageSize inside an int
+
+        // SQL Server's datetime starts in 1753, and the search adds one day to DateTo.
+        private static readonly DateTime MinDate = new(1753, 1, 1), MaxDate = new(9999, 12, 30);
+        private static DateTime? Clamp(DateTime? d) => d < MinDate ? MinDate : d > MaxDate ? MaxDate : d;
 
         /// <summary>Quick view: all, mine, unassigned, overdue, waiting, open, closed.</summary>
         public string? View { get; set; }
@@ -19,6 +24,7 @@ namespace ClientRequestTracker.Models.ViewModels
         /// <summary>User id; -1 means "unassigned".</summary>
         public int? AssigneeId { get; set; }
         public int? TeamId { get; set; }
+        public int? CompanyId { get; set; }
         public DateTime? DateFrom { get; set; }
         public DateTime? DateTo { get; set; }
         public string? Sort { get; set; }
@@ -29,7 +35,9 @@ namespace ClientRequestTracker.Models.ViewModels
 
         public void Normalize()
         {
-            if (Page < 1) Page = 1;
+            Page = Math.Clamp(Page, 1, MaxPage);
+            DateFrom = Clamp(DateFrom);
+            DateTo = Clamp(DateTo);
             if (PageSize < 10) PageSize = 10;
             if (PageSize > MaxPageSize) PageSize = MaxPageSize;
             Search = string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
@@ -39,7 +47,7 @@ namespace ClientRequestTracker.Models.ViewModels
 
         public bool HasAdvancedFilters =>
             !string.IsNullOrEmpty(Status) || !string.IsNullOrEmpty(Priority) || !string.IsNullOrEmpty(RequestType)
-            || AssigneeId.HasValue || TeamId.HasValue || DateFrom.HasValue || DateTo.HasValue;
+            || AssigneeId.HasValue || TeamId.HasValue || CompanyId.HasValue || DateFrom.HasValue || DateTo.HasValue;
 
         /// <summary>Route values used to rebuild links (sorting / paging) keeping current filters.</summary>
         public Dictionary<string, string?> ToRouteValues(int? page = null, string? sort = null, string? dir = null, string? view = null)
@@ -53,6 +61,7 @@ namespace ClientRequestTracker.Models.ViewModels
             Add("requestType", RequestType);
             Add("assigneeId", AssigneeId?.ToString());
             Add("teamId", TeamId?.ToString());
+            Add("companyId", CompanyId?.ToString());
             Add("dateFrom", DateFrom?.ToString("yyyy-MM-dd"));
             Add("dateTo", DateTo?.ToString("yyyy-MM-dd"));
             Add("sort", sort ?? Sort);
@@ -69,6 +78,7 @@ namespace ClientRequestTracker.Models.ViewModels
         public TicketQuery Query { get; init; } = new();
         public IReadOnlyList<AppUser> Assignees { get; init; } = Array.Empty<AppUser>();
         public IReadOnlyList<Team> Teams { get; init; } = Array.Empty<Team>();
+        public IReadOnlyList<Company> Companies { get; init; } = Array.Empty<Company>();
         public Dictionary<string, int> ViewCounts { get; init; } = new();
     }
 
@@ -77,13 +87,21 @@ namespace ClientRequestTracker.Models.ViewModels
     // ------------------------------------------------------------------
     public class TicketFormViewModel
     {
+        public const int MaxTextLength = 20_000;
+        public const int MaxFiles = 10;
+
         public int Id { get; set; }
         public string? RequestCode { get; set; }
 
-        [Required, StringLength(200), Display(Name = "Client name")]
-        public string ClientName { get; set; } = string.Empty;
+        /// <summary>Registered client company. When set, the client name comes from the company.</summary>
+        [Display(Name = "Client company")]
+        public int? CompanyId { get; set; }
 
-        [Required, StringLength(250), Display(Name = "Subject")]
+        /// <summary>Required only when no company is chosen; the controller checks it.</summary>
+        [StringLength(150), Display(Name = "Client name")]
+        public string? ClientName { get; set; }
+
+        [Required, StringLength(200), Display(Name = "Subject")]
         public string Title { get; set; } = string.Empty;
 
         [Required, Display(Name = "Request type")]
@@ -103,10 +121,10 @@ namespace ClientRequestTracker.Models.ViewModels
         [Display(Name = "Target date"), DataType(DataType.Date)]
         public DateTime? TargetDate { get; set; }
 
-        [Required]
+        [Required, StringLength(MaxTextLength)]
         public string Description { get; set; } = string.Empty;
 
-        [Display(Name = "Internal remarks")]
+        [StringLength(MaxTextLength), Display(Name = "Internal remarks")]
         public string? Remarks { get; set; }
 
         public List<IFormFile>? Files { get; set; }
@@ -114,7 +132,10 @@ namespace ClientRequestTracker.Models.ViewModels
         // Select lists
         public IEnumerable<SelectListItem> AssigneeOptions { get; set; } = Enumerable.Empty<SelectListItem>();
         public IEnumerable<SelectListItem> TeamOptions { get; set; } = Enumerable.Empty<SelectListItem>();
+        public IEnumerable<SelectListItem> CompanyOptions { get; set; } = Enumerable.Empty<SelectListItem>();
         public bool CanAssign { get; set; }
+        /// <summary>Changing the company changes which client can see the ticket, so only managers may do it on edit.</summary>
+        public bool CanChangeCompany { get; set; } = true;
         public bool IsEdit => Id > 0;
     }
 

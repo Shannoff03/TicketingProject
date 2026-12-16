@@ -1,0 +1,119 @@
+@model ClientRequestTracker.Models.ViewModels.PortalDetailsViewModel
+@{
+    var t = Model.Ticket;
+    var code = t.RequestCode ?? $"#{t.Id}";
+    ViewData["Title"] = $"{code} - {t.Title}";
+    var waiting = t.Status == TicketStatus.WaitingForClient;
+}
+
+<div class="d-flex flex-column flex-md-row align-items-md-start justify-content-between gap-3 mb-4">
+    <div>
+        <div class="text-muted small mb-1">@code</div>
+        <h1 class="page-title page-title-record mb-2">@t.Title</h1>
+        <span class="badge-status @TicketStatus.CssClass(t.Status)">@(waiting ? "Waiting for you" : t.Status)</span>
+        <span class="badge-prio @TicketPriority.CssClass(t.Priority)">@t.Priority</span>
+    </div>
+    <a asp-action="Index" class="btn btn-fms-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> My Tickets</a>
+</div>
+
+@if (waiting)
+{
+    <div class="alert alert-warning"><i class="bi bi-hourglass-split me-1"></i> Our support team needs an answer from you. Reply below to continue.</div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="fms-card mb-4">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0">Description</h2></div>
+            <div class="fms-card-body">
+                <div class="text-secondary text-break" style="white-space: pre-wrap; line-height: 1.6;">@t.Description</div>
+            </div>
+        </div>
+
+        <div class="fms-card">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0">Replies (@Model.Comments.Count)</h2></div>
+            <div class="fms-card-body">
+                <div class="d-flex flex-column gap-3 mb-4">
+                    @if (Model.Comments.Count == 0)
+                    {
+                        <div class="text-muted small">No replies yet.</div>
+                    }
+                    @foreach (var c in Model.Comments)
+                    {
+                        <div class="comment-card">
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-2 small">
+                                <div>
+                                    <span class="fw-bold text-dark">@c.UserFullName</span>
+                                    @if (c.UserRole != Roles.Client)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary ms-1">FMS Tech Support</span>
+                                    }
+                                </div>
+                                <span class="text-muted text-nowrap" title="@c.CreatedDate.ToString("dd-MMM-yyyy HH:mm")">@Text.Relative(c.CreatedDate)</span>
+                            </div>
+                            <div class="text-secondary text-break" style="white-space: pre-wrap;">@c.Body</div>
+                        </div>
+                    }
+                </div>
+
+                @if (Model.CanReply)
+                {
+                    <form asp-action="Reply" asp-route-id="@t.Id" method="post" class="pt-3 border-top">
+                        <label for="replyBody" class="form-label">Your reply</label>
+                        <textarea id="replyBody" name="body" class="form-control mb-2" rows="4" maxlength="8000" required></textarea>
+                        <div class="text-end">
+                            <button type="submit" class="btn btn-fms-primary"><i class="bi bi-send"></i> Send Reply</button>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <div class="pt-3 border-top text-muted small">
+                        This ticket is closed. <a asp-action="Create">Raise a new ticket</a> if you need more help.
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="fms-card mb-4">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0">Details</h2></div>
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item d-flex justify-content-between px-3"><span class="text-muted">Type</span><span>@t.RequestType</span></li>
+                <li class="list-group-item d-flex justify-content-between px-3"><span class="text-muted">Raised by</span><span>@(t.RaisedByClient ? t.DisplayCreator : "FMS Tech Support")</span></li>
+                <li class="list-group-item d-flex justify-content-between px-3"><span class="text-muted">Raised on</span><span class="tabular-nums">@t.RequestDate.ToString("dd-MMM-yyyy HH:mm")</span></li>
+                <li class="list-group-item d-flex justify-content-between px-3"><span class="text-muted">Last update</span><span class="tabular-nums">@((t.UpdatedDate ?? t.RequestDate).ToString("dd-MMM-yyyy HH:mm"))</span></li>
+                @if (t.Status == TicketStatus.Completed && t.CompletionDate.HasValue)
+                {
+                    <li class="list-group-item d-flex justify-content-between px-3"><span class="text-muted">Completed on</span><span class="tabular-nums">@t.CompletionDate.Value.ToString("dd-MMM-yyyy")</span></li>
+                }
+            </ul>
+        </div>
+
+        <div class="fms-card">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0">Files (@Model.Attachments.Count)</h2></div>
+            <div class="fms-card-body">
+                @if (Model.Attachments.Count == 0)
+                {
+                    <div class="text-muted small mb-2">No files yet.</div>
+                }
+                @foreach (var f in Model.Attachments)
+                {
+                    <div class="mb-2">
+                        <a asp-action="Download" asp-route-id="@t.Id" asp-route-attachmentId="@f.Id" class="fw-semibold small text-break"><i class="bi bi-download me-1"></i>@f.FileName</a>
+                        <div class="text-muted" style="font-size: 0.72rem;">@Text.FileSize(f.SizeBytes), @f.UploadedDate.ToString("dd-MMM-yyyy")</div>
+                    </div>
+                }
+                @if (Model.CanReply)
+                {
+                    <form asp-action="Upload" asp-route-id="@t.Id" method="post" enctype="multipart/form-data" class="pt-3 border-top">
+                        <label for="portalFile" class="form-label small">Add a file</label>
+                        <input type="file" id="portalFile" name="file" class="form-control form-control-sm mb-2" required />
+                        <button type="submit" class="btn btn-fms-secondary btn-sm"><i class="bi bi-cloud-arrow-up"></i> Upload</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>

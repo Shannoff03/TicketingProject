@@ -1,0 +1,36 @@
+@model ClientRequestTracker.Models.ViewModels.CompanyFormViewModel
+@{
+    var isNew = Model.Id == 0;
+    ViewData["Title"] = isNew ? "Add Company" : $"Edit Company: {Model.Name}";
+}
+
+<div class="row">
+    <div class="col-12">
+        <div class="page-head d-flex justify-content-between">
+            <h1 class="page-title mb-0">@(isNew ? "Add Company" : "Edit Company")</h1>
+            <a asp-action="Index" class="btn btn-fms-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back</a>
+        </div>
+
+        <div class="fms-card shadow-sm">
+            <div class="fms-card-body p-4">
+                <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="" method="post">
+                    <input type="hidden" asp-for="Id" />
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label required">Company Name</label>
+                        <input asp-for="Name" class="form-control" maxlength="150" required autofocus />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="form-check mb-4">
+                        <input asp-for="IsActive" class="form-check-input" />
+                        <label asp-for="IsActive" class="form-check-label">Company is active</label>
+                        <div class="form-text small mt-0">When inactive, none of its users can sign in. Its tickets are kept.</div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <a asp-action="Index" class="btn btn-fms-secondary">Cancel</a>
+                        <button type="submit" class="btn btn-fms-primary"><i class="bi bi-check2"></i> Save Company</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

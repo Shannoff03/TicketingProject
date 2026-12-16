@@ -46,6 +46,33 @@ BEGIN
 END
 GO
 
+/* ---------- Tickets ----------
+   Databases older than this script already have this table, so this runs only on a new, empty database.
+   The newer columns, keys and indexes are added below for both cases. */
+IF OBJECT_ID('dbo.ClientRequests', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.ClientRequests
+    (
+        Id             INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ClientRequests PRIMARY KEY,
+        RequestCode    AS ('REQ-' + CASE WHEN Id < 10000 THEN RIGHT('0000' + CONVERT(VARCHAR(10), Id), 4) ELSE CONVERT(VARCHAR(10), Id) END) PERSISTED,
+        ClientName     NVARCHAR(150)     NOT NULL,
+        RequestDate    DATETIME          NULL CONSTRAINT DF_ClientRequests_RequestDate DEFAULT (GETDATE()),
+        RequestType    NVARCHAR(50)      NOT NULL,
+        Priority       NVARCHAR(20)      NOT NULL,
+        Title          NVARCHAR(200)     NOT NULL,
+        Description    NVARCHAR(MAX)     NOT NULL,
+        AssignedTo     NVARCHAR(100)     NULL,
+        Status         NVARCHAR(50)      NULL CONSTRAINT DF_ClientRequests_Status DEFAULT ('Open'),
+        TargetDate     DATE              NULL,
+        CompletionDate DATE              NULL,
+        Remarks        NVARCHAR(MAX)     NULL,
+        CreatedBy      NVARCHAR(100)     NULL,
+        CreatedDate    DATETIME          NULL CONSTRAINT DF_ClientRequests_CreatedDate DEFAULT (GETDATE()),
+        UpdatedDate    DATETIME          NULL
+    );
+END
+GO
+
 /* ---------- New columns on ClientRequests ---------- */
 IF COL_LENGTH('dbo.ClientRequests', 'AssignedToUserId') IS NULL
     ALTER TABLE dbo.ClientRequests ADD AssignedToUserId INT NULL;
@@ -387,4 +414,37 @@ BEGIN
         CONSTRAINT UQ_SlaClients_ClientName UNIQUE (ClientName)
     );
 END
+GO
+
+/* ---------- Client companies ----------
+   A company groups the client users who sign in to the portal and the tickets they may see.
+   Tickets keep their free-text ClientName. CompanyId is NULL until staff link the ticket,
+   and an unlinked ticket is never visible to a client. */
+IF OBJECT_ID('dbo.Companies', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.Companies
+    (
+        Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Companies PRIMARY KEY,
+        Name        NVARCHAR(150)     NOT NULL CONSTRAINT UQ_Companies_Name UNIQUE,
+        IsActive    BIT               NOT NULL CONSTRAINT DF_Companies_IsActive DEFAULT (1),
+        CreatedDate DATETIME2(0)      NOT NULL CONSTRAINT DF_Companies_CreatedDate DEFAULT (SYSDATETIME())
+    );
+END
+GO
+IF COL_LENGTH('dbo.Users', 'CompanyId') IS NULL
+    ALTER TABLE dbo.Users ADD CompanyId INT NULL CONSTRAINT FK_Users_Company REFERENCES dbo.Companies(Id);
+
+-- Set when a staff account becomes a client. Tickets and replies from before this date stay staff work.
+IF COL_LENGTH('dbo.Users', 'ClientSince') IS NULL
+    ALTER TABLE dbo.Users ADD ClientSince DATETIME2(0) NULL;
+GO
+IF COL_LENGTH('dbo.ClientRequests', 'CompanyId') IS NULL
+    ALTER TABLE dbo.ClientRequests ADD CompanyId INT NULL CONSTRAINT FK_ClientRequests_Company REFERENCES dbo.Companies(Id);
+GO
+-- A client account without a company has no valid scope, so the database refuses it.
+IF OBJECT_ID('dbo.CK_Users_ClientHasCompany', 'C') IS NULL
+    ALTER TABLE dbo.Users ADD CONSTRAINT CK_Users_ClientHasCompany CHECK (Role <> 'Client' OR CompanyId IS NOT NULL);
+GO
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ClientRequests_Company' AND object_id = OBJECT_ID('dbo.ClientRequests'))
+    CREATE INDEX IX_ClientRequests_Company ON dbo.ClientRequests(CompanyId, IsArchived);
 GO

@@ -5,7 +5,7 @@
 
 <div class="row">
     <div class="col-md-8 col-lg-7">
-        <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="page-head d-flex justify-content-between">
             <div>
                 <h1 class="page-title mb-1">@(Model.IsManagerMode ? "Edit Team Member" : "Edit User & Permissions")</h1>
                 <div class="text-muted small">Update profile details, access role permissions, or credentials for <strong>@Model.FullName</strong></div>
@@ -44,7 +44,16 @@
                             <select asp-for="Role" asp-items="Model.RoleOptions" class="form-select" required></select>
                             <span asp-validation-for="Role" class="text-danger small"></span>
                         </div>
-                        <div class="col-md-6">
+                        @if (!Model.IsManagerMode)
+                        {
+                            <div class="col-md-6" data-role-show="client">
+                                <label asp-for="CompanyId" class="form-label required">Company</label>
+                                <select asp-for="CompanyId" asp-items="Model.CompanyOptions" class="form-select"></select>
+                                <span asp-validation-for="CompanyId" class="text-danger small"></span>
+                                <div class="form-text small">The client sees every ticket of this company. <a asp-controller="Companies" asp-action="Create">Add a company</a></div>
+                            </div>
+                        }
+                        <div class="col-md-6" data-role-show="staff">
                             <label class="form-label">Team / Department</label>
                             @if (Model.IsManagerMode)
                             {
@@ -64,7 +73,7 @@
                     </div>
 
                     <!-- Reporting Manager Field -->
-                    <div class="mb-3">
+                    <div class="mb-3" data-role-show="staff">
                         <label class="form-label">Reporting Manager</label>
                         @if (Model.IsManagerMode)
                         {
@@ -94,6 +103,7 @@
                             {
                                 <li><strong class="text-dark">Manager:</strong> Full team control, ticket reassignments, reports, and staff management.</li>
                                 <li><strong class="text-dark">Admin:</strong> Full system administration, database controls, user and team setup.</li>
+                                <li><strong class="text-dark">Client:</strong> External user. Sees only their own company's tickets, in the client portal.</li>
                             }
                         </ul>
                     </div>
@@ -124,3 +134,5 @@
         </div>
     </div>
 </div>
+
+<partial name="_RoleFieldsScript" />

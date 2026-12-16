@@ -3,8 +3,8 @@ Read-only except logins/logouts and form posts that must fail validation."""
 import http.cookiejar, re, sys, time, urllib.request, urllib.parse, urllib.error, json
 from concurrent.futures import ThreadPoolExecutor
 
-BASE = "http://localhost:5237"
 import os
+BASE = os.environ.get("CRT_BASE_URL", "http://localhost:5237")  # for example https://localhost:44355 for IIS Express
 
 
 def env_pw(var):

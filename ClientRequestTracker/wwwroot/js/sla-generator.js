@@ -127,9 +127,24 @@ function save() {
   const team = {}; Object.values(F).filter((f) => f.team).forEach((f) => { team[f.k] = D[f.k]; });
   localStorage.setItem(TEAM_KEY, JSON.stringify(team));
 }
+const DATE_KEYS = ['effective_date', 'review_date', 'rev_date'];
+const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(new Date(v));
+// Files and saved clients can hold anything. One value of the wrong type would stop the page,
+// and the draft in localStorage would bring the error back after every reload.
+function cleanData(d) {
+  Object.values(F).forEach(({ k, bool, def: standard }) => {
+    const v = d[k];
+    if (bool) { d[k] = typeof v === 'boolean' ? v : standard; return; }
+    d[k] = typeof v === 'string' || typeof v === 'number' ? String(v) : '';
+    if (DATE_KEYS.includes(k) && !isDate(d[k])) d[k] = '';
+  });
+  const w = d.wording && typeof d.wording === 'object' && !Array.isArray(d.wording) ? d.wording : {};
+  d.wording = Object.fromEntries(Object.entries(w).filter(([pid, e]) =>
+    /^\d+$/.test(pid) && e && typeof e.from === 'string' && typeof e.to === 'string'));
+  return d;
+}
 function setData(d) {
-  D = d;
-  if (!D.wording || typeof D.wording !== 'object' || Array.isArray(D.wording)) D.wording = {};
+  D = cleanData(d);
   if (!String(D.rev_author || '').trim() && app.dataset.author) D.rev_author = app.dataset.author;
   termsMode = STD_KEYS.every((k) => String(D[k] ?? '') === String(F[k].def)) ? 'standard' : 'custom';
   reviewAuto = !D.review_date || (D.effective_date && D.review_date === plusYear(D.effective_date));
@@ -823,7 +838,7 @@ function rewriteParagraph(xd, p, text) {
   if (rPr) r.appendChild(rPr.cloneNode(true));
   const t = xd.createElementNS(W_NS, 'w:t');
   t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve');
-  t.textContent = text;
+  t.textContent = SLAFill.clean(text);
   r.appendChild(t);
   p.appendChild(r);
 }

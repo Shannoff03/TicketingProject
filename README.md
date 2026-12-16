@@ -1,96 +1,186 @@
-# FMS Tech - Client Request & Support Ticket Tracker
+# FMS Tech Client Request & Support Ticket Tracker
 
-Enterprise Support Ticket Tracker for FMS Tech Smart Mobility. Built with ASP.NET Core 9.0 MVC, Dapper, and Microsoft SQL Server.
+A web app where FMS Tech staff and clients raise, assign and follow support tickets. It is built with ASP.NET Core 9 MVC, Dapper and Microsoft SQL Server.
 
-> 📖 **Need a complete walkthrough?** Check out the dedicated role-by-role guide: [**HOW_TO_USE.md**](HOW_TO_USE.md)
+- [Run the project step by step](#run-the-project-step-by-step)
+- [If something goes wrong](#if-something-goes-wrong)
+- [About the project](#about-the-project)
+- [Roles](#roles)
+- [Settings](#settings)
+- [Project structure](#project-structure)
 
----
-
-## 🚀 Quick Start (How to Launch on This PC)
-
-### Option 1: Launch via Visual Studio (Recommended)
-
-1. Open Visual Studio.
-2. Open the solution file:
-   ```text
-   <repo folder>\ClientRequestTracker.slnx
-   ```
-3. In the top toolbar, ensure the launch profile is set to **`https`** (or **`http`**).
-4. Press **`F5`** (Start with Debugging) or **`Ctrl + F5`** (Start without Debugging).
-5. Visual Studio will build the project and automatically open your default browser at:
-   * **HTTPS:** `https://localhost:7159`
-   * **HTTP:** `http://localhost:5237`
+Other guides: [HOW_TO_USE.md](HOW_TO_USE.md) (using the app, role by role), [DEPLOY_RUNBOOK.md](DEPLOY_RUNBOOK.md) (IIS server), [tests/README.md](tests/README.md) (tests).
 
 ---
 
-### Option 2: Launch via PowerShell / Terminal
+## Run the project step by step
 
-1. Open PowerShell or Windows Terminal.
-2. Navigate to the project directory:
-   ```powershell
-   cd <repo folder>\ClientRequestTracker
-   ```
-3. Run the application:
-   ```powershell
-   dotnet run --launch-profile https
-   ```
-   *(Or for HTTP only: `dotnet run --launch-profile http`)*
-4. Open your browser and navigate to:
-   * `https://localhost:7159` (or `http://localhost:5237`)
+### 1. Install what you need
+
+| Tool | Notes |
+|---|---|
+| [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) | Check with `dotnet --list-sdks`. A newer SDK also works if the ASP.NET Core 9 runtime is installed. |
+| SQL Server (Developer or Express) | Your Windows account must be allowed to create a database. |
+| SQL Server Management Studio, or `sqlcmd` | To create the database. |
+| Visual Studio 2022 or later | Optional. You can also use the terminal. |
+
+Then get the code:
+
+```powershell
+git clone https://github.com/Shannoff03/TicketingProject.git
+cd TicketingProject
+```
+
+### 2. Create the database
+
+Create an **empty** database. In Management Studio, connect to your local SQL Server, open **New Query** and run:
+
+```sql
+CREATE DATABASE [FMS-VTS_Tracker];
+```
+
+Do not create any tables. On its first start, the app runs [`Database/Schema.sql`](ClientRequestTracker/Database/Schema.sql) and creates them all. The script runs on every start. It only adds what is missing and never deletes data.
+
+### 3. Set the connection string
+
+Open [`ClientRequestTracker/appsettings.json`](ClientRequestTracker/appsettings.json) and check `DefaultConnection`:
+
+```json
+"ConnectionStrings": {
+  "DefaultConnection": "Server=localhost;Database=FMS-VTS_Tracker;Trusted_Connection=True;TrustServerCertificate=True;"
+}
+```
+
+| Your setup | Change |
+|---|---|
+| Default SQL Server on this PC | Nothing |
+| SQL Server Express | `Server=localhost\\SQLEXPRESS` (two backslashes, because it is JSON) |
+| SQL Server on another PC | `Server=<PC name>` |
+| Another database name | `Database=<your name>` |
+
+`Trusted_Connection=True` signs in with your Windows account, so no password is stored. Never put a password in this file, because it is in Git.
+
+No other file needs a change. The other values are explained in [Settings](#settings).
+
+### 4. Set the first passwords
+
+A new database has no users, and no password is stored in the code. Choose the passwords before the first start. They are saved in your Windows profile, outside the project:
+
+```powershell
+cd ClientRequestTracker
+dotnet user-secrets set "Seed:AdminPassword" "<choose a password>"
+```
+
+Optional: also create one demo account for each of the other staff roles.
+
+```powershell
+dotnet user-secrets set "Seed:DemoPasswords:manager" "<choose a password>"
+dotnet user-secrets set "Seed:DemoPasswords:employee" "<choose a password>"
+dotnet user-secrets set "Seed:DemoPasswords:viewer" "<choose a password>"
+```
+
+An account is created only if it does not exist yet. Changing these values later does not change an existing password. Demo accounts are created only in Development, never on a server.
+
+### 5. Run the app
+
+**Terminal**, from the `ClientRequestTracker` folder that holds `Program.cs`:
+
+```powershell
+dotnet run --launch-profile http
+```
+
+**Visual Studio**: open `ClientRequestTracker.slnx`, choose the `http` or `https` profile and press **F5**.
+
+| Profile | Address |
+|---|---|
+| `http` | http://localhost:5237 |
+| `https` | https://localhost:7159 (run `dotnet dev-certs https --trust` once) |
+
+Press **Ctrl + C** in the terminal to stop the app.
+
+### 6. Sign in
+
+1. Open http://localhost:5237.
+2. Sign in as `admin` with the password from step 4.
+3. Choose a new password when the app asks for one.
+
+### 7. Add your data
+
+1. **Teams**: two teams exist already. Add or rename them in **Teams**.
+2. **Staff**: open **Users** and add a user with a role and a team.
+3. **Clients**: open **Users > Client Companies**, add a company, then add its users.
+4. **Tickets**: create one and assign it to an agent.
 
 ---
 
-## 🔑 Sign-In Credentials Directory (All Roles)
+## If something goes wrong
 
-> **Development only.** These demo accounts are created only when `ASPNETCORE_ENVIRONMENT` is `Development`. Outside Development, startup creates only the first `admin`, and only when `Seed__AdminPassword` is set (see `DEPLOY_RUNBOOK.md`). If a server database already has these accounts, deactivate them or change their passwords.
+| What you see | What to do |
+|---|---|
+| `Database initialization failed` | SQL Server is not running, or the server name in step 3 is wrong. |
+| `Cannot open database "FMS-VTS_Tracker"` | The database does not exist (step 2), or your Windows account has no access to it. |
+| `No admin account exists` in the log | Set `Seed:AdminPassword` (step 4) and start the app again. |
+| `address already in use` | The app is already running. Stop the other copy. |
+| Build error: file is locked | Stop the running app, then build again. |
+| Sign-in says to wait | After 10 wrong passwords, a username is blocked for 15 minutes. |
 
-For security and clean operations, credentials must be entered manually into the sign-in form at `/Account/Login`. In Development, all accounts are pre-seeded in the database and active:
-
-| Role | Username | Full Name | Primary Responsibilities & Scope |
-| :--- | :--- | :--- | :--- |
-| **👑 System Administrator** | `admin` | System Administrator | Full governance over all staff accounts (`/Users`), departments (`/Teams`), reassignments, system settings, and full audit logs. |
-| **👔 Operations Manager** | `manager` | Sarah Jenkins | Enterprise queue supervision: sees all tickets across all agents, reassigns tickets, changes priorities, reviews team workloads, and exports reports to Excel. |
-| **👷 Support Employee** | `employee` | David Miller | **Row-level security**: Scoped exclusively to tickets assigned to or created by David. Can update progress, post comments, and upload file attachments. |
-| **👁️ Executive Viewer** | `viewer` | Alex Reed | Read-only observation of operational dashboards, resolution KPIs, and SLA health without edit or status-change rights. |
-
-> **Passwords:** Passwords are not stored in this file. Ask the project owner for the demo passwords. If you sign in with the initial admin seed password, the app asks you to set a permanent password before you continue.
+To check the app and its database, open http://localhost:5237/health. It must say `Healthy`.
 
 ---
 
-## 👥 User Roles & Permissions
+## About the project
 
-The tracker enforces role-based access control (RBAC) across controllers, views, and database queries:
+- **Tickets**: type, priority, status, assignee, comments, files and full history.
+- **SLA dates**: the due date is set from the priority, and late tickets are marked.
+- **Dashboard**: open work, SLA results, trends and workload.
+- **Client portal** (`/Portal`): clients raise and follow their own company's tickets.
+- **Access requests**: new staff ask for an account on the sign-in page, and an admin or manager approves it.
+- **Excel export**: from the profile button. Each user exports only the tickets they may see.
+- **SLA Generator** (`/SlaGenerator`): fills in a client's SLA as a Word document.
 
-| Role | Access Level | Description & Management Permissions |
-| :--- | :--- | :--- |
-| **Admin** | System Wide | **Full administrative control.** Manages all staff accounts (`/Users`), controls and assigns permissions for all users, creates/edits accounts across all teams, activates/deactivates accounts, resets passwords, removes users from teams, manages departments (`/Teams`), reassigns tickets, archives/restores, exports to Excel, and views all reports. |
-| **Manager** | Enterprise & Team Staff | **Enterprise queue visibility + Team Staff Management.** Can view all tickets, reassign tickets to agents, change statuses, archive/restore, export to Excel, and post internal staff notes. **Team Staff Control:** Accesses "My Team Staff" (`/Users`) to manage and control employees *exclusively within their assigned team*. Can create team members (Agent / Viewer only), update profile & role permissions within the team, toggle active status (grant/revoke access), reset employee passwords, and remove employees from the team. Cannot modify Admins, other Managers, or employees from other teams. |
-| **Agent / Employee** | Scoped Queue | **Row-level security.** Agents only see tickets assigned to them or created by them. Cannot access other employees' queues. Can update ticket statuses, post comments, and upload attachments. |
-| **Viewer** | Read-Only | Read-only access to tickets and dashboards without edit or status-change rights. |
+Ticket statuses: `Open`, `In Progress`, `Waiting for Client`, `Completed`, `Rejected`.
 
----
-
-## 🗄️ Database Information
-
-* **Server:** `localhost`
-* **Database Name:** `FMS-VTS_Tracker`
-* **Authentication:** Windows Authentication (`Trusted_Connection=True;TrustServerCertificate=True;`)
-* **Connection String:** Configured in [`appsettings.json`](ClientRequestTracker/appsettings.json).
-
-### Automatic Database Upgrades
-The application embeds [`Database/Schema.sql`](ClientRequestTracker/Database/Schema.sql) and executes it automatically on startup via `DbInitializer`. It is **100% idempotent and non-destructive** (only creates missing tables, columns, indexes, and initial admin seed without altering or dropping existing ticket records).
-
-#### Key Tables:
-* `ClientRequests`: Primary tickets table (indexed by status, SLA due date, priority, assignee, and dates).
-* `Users`: App-managed staff accounts with salted PBKDF2 password hashes.
-* `Teams`: Departments and operational groups.
-* `RequestComments`: Public updates and private internal staff notes.
-* `RequestHistory`: Audit trail of all updates (status changes, reassignments, edits).
-* `RequestAttachments`: Metadata for uploaded screenshots, documents, and logs.
+The app sends no email. People must sign in to see replies.
 
 ---
 
-## 📁 Key Project Structure
+## Roles
+
+| Role | Sees | Can do |
+|---|---|---|
+| **Admin** | Everything | Manage all users, teams and client companies. Everything a manager can do. Use the SLA Generator. |
+| **Manager** | All tickets | Assign, edit, archive and restore tickets. Add and manage Agent and Viewer accounts in their own team only. |
+| **Agent** | Tickets assigned to them or created by them | Create and update those tickets, comment and add files. |
+| **Viewer** | All tickets and the dashboard | Read only. |
+| **Client** | Their own company's tickets, in the portal only | Raise tickets, reply and add files until the ticket is closed. Cannot see internal notes, remarks or history. |
+
+The optional accounts from step 4 are `manager` (Manager), `employee` (Agent) and `viewer` (Viewer).
+
+A staff account that is moved to a client company becomes a client and cannot become staff again.
+
+Staff other than admins need a permission for the SLA Generator. It is granted with SQL: see the comment above `dbo.UserPermissions` in `Schema.sql`.
+
+---
+
+## Settings
+
+All of these are in [`appsettings.json`](ClientRequestTracker/appsettings.json). Restart the app after a change.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `ConnectionStrings:DefaultConnection` | local SQL Server | The database |
+| `Sla:Critical`, `High`, `Medium`, `Low` | 4, 24, 72, 120 | Hours to resolve a ticket, by priority |
+| `Attachments:StoragePath` | `App_Data/attachments` | Where uploaded files are kept |
+| `Attachments:MaxFileSizeBytes` | 20971520 | Largest file, 20 MB |
+| `AllowedHosts` | `*` | Site names the app answers to. Set the real name on a server. |
+
+Main tables: `ClientRequests` (tickets), `Users`, `Teams`, `Companies`, `RequestComments`, `RequestHistory`, `RequestAttachments`, `AccountRequests`.
+
+Back up both the database and the attachments folder. The files are not stored in the database.
+
+---
+
+## Project structure
 
 ```text
 ClientRequestTracker--VS/
@@ -109,6 +199,9 @@ ClientRequestTracker--VS/
     │   ├── ClientRequestsController.cs    # Paged ticket list, details, CRUD, export, comments
     │   ├── UsersController.cs             # Admin staff account management
     │   ├── TeamsController.cs             # Admin department & team management
+    │   ├── CompaniesController.cs         # Client companies and their users (Admin)
+    │   ├── PortalController.cs            # Client portal, the only controller for clients
+    │   ├── SlaGeneratorController.cs      # SLA document generator
     │   └── ErrorController.cs             # Custom 404, 403, and 500 error handlers
     │
     ├── Database/
@@ -161,37 +254,3 @@ ClientRequestTracker--VS/
         ├── images/logo1.png               # FMS Tech corporate logo
         └── lib/bootstrap/                 # Minified Bootstrap 5.3.3 bundle
 ```
-
----
-
-## 🛠️ Management & Administration
-
-### Adding a New Employee / Agent
-1. Sign in as an **Admin** (`admin`).
-2. Click **Admin** in the top navigation bar and select **User Management**.
-3. Click **Add New User**.
-4. Enter their Name, Username, Email, and select their Role:
-   * Select **Agent** so they only see their assigned tickets.
-   * Select **Manager** if they need global queue visibility and export permissions.
-5. Set a temporary password and leave *"Require user to change password at first sign in"* checked.
-
-### SLA Configuration
-SLA resolution targets (in hours) are configured in [`appsettings.json`](ClientRequestTracker/appsettings.json):
-```json
-"Sla": {
-  "Critical": 4,
-  "High": 24,
-  "Medium": 72,
-  "Low": 120
-}
-```
-
-### File Upload Limits
-Allowed file types and size limits are configured in `appsettings.json`:
-```json
-"Attachments": {
-  "StoragePath": "App_Data/attachments",
-  "MaxFileSizeBytes": 20971520
-}
-```
-*(Files are stored outside `wwwroot` for security and streamed through authenticated controllers).*

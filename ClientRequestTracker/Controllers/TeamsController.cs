@@ -1,9 +1,11 @@
+using ClientRequestTracker.Data;
 using ClientRequestTracker.Models;
 using ClientRequestTracker.Models.ViewModels;
 using ClientRequestTracker.Repositories;
 using ClientRequestTracker.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 
 namespace ClientRequestTracker.Controllers
 {
@@ -64,7 +66,7 @@ namespace ClientRequestTracker.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(TeamFormViewModel model)
         {
-            if (await _teams.NameExistsAsync(model.Name))
+            if (ModelState.IsValid && await _teams.NameExistsAsync(model.Name))
             {
                 ModelState.AddModelError(nameof(model.Name), "A team with this name already exists.");
             }
@@ -81,7 +83,15 @@ namespace ClientRequestTracker.Controllers
                 IsActive = model.IsActive
             };
 
-            await _teams.CreateAsync(team);
+            try
+            {
+                await _teams.CreateAsync(team);
+            }
+            catch (SqlException e) when (e.IsDuplicateKey())
+            {
+                ModelState.AddModelError(nameof(model.Name), "A team with this name already exists.");
+                return View(model);
+            }
             TempData["SuccessMessage"] = $"Team '{team.Name}' created.";
             return RedirectToAction(nameof(Index));
         }
@@ -111,7 +121,7 @@ namespace ClientRequestTracker.Controllers
             var team = await _teams.GetAsync(model.Id);
             if (team == null) return NotFound();
 
-            if (await _teams.NameExistsAsync(model.Name, model.Id))
+            if (ModelState.IsValid && await _teams.NameExistsAsync(model.Name, model.Id))
             {
                 ModelState.AddModelError(nameof(model.Name), "A team with this name already exists.");
             }
@@ -125,7 +135,15 @@ namespace ClientRequestTracker.Controllers
             team.Description = model.Description?.Trim();
             team.IsActive = model.IsActive;
 
-            await _teams.UpdateAsync(team);
+            try
+            {
+                await _teams.UpdateAsync(team);
+            }
+            catch (SqlException e) when (e.IsDuplicateKey())
+            {
+                ModelState.AddModelError(nameof(model.Name), "A team with this name already exists.");
+                return View(model);
+            }
             TempData["SuccessMessage"] = $"Team '{team.Name}' updated.";
             return RedirectToAction(nameof(Index));
         }

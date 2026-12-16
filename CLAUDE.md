@@ -13,13 +13,13 @@ dotnet run --launch-profile http    # http://localhost:5237
 dotnet publish -c Release
 ```
 
-There is no test project.
+There is no .NET test project. Black-box HTTP suites are in `tests/` (see `tests/README.md`).
 
 ## Layout
 
 - `ClientRequestTracker.slnx`: solution, one project (`ClientRequestTracker/ClientRequestTracker.csproj`).
 - `Program.cs`: DI registration, cookie auth, authorization policies, rate limiter, security headers, pipeline.
-- `Controllers/`: Account, ClientRequests (tickets), Dashboard, Users, Teams, Error, Home.
+- `Controllers/`: Account, ClientRequests (tickets), Dashboard, Users, Teams, Companies, Portal (clients), Error, Home.
 - `Repositories/`: Dapper data access (Ticket, Dashboard, User/Team, AccountRequest).
 - `Services/`: `CurrentUser` (user context and row-level rules), `SlaService`, `FileStorageService` (`LocalFileStorage`), `AccountRequestNotificationService`.
 - `Data/Db.cs`: `SqlConnectionFactory` and `DbInitializer`.
@@ -31,14 +31,30 @@ There is no test project.
 ## Conventions and invariants
 
 - `Schema.sql` must stay idempotent and non-destructive. Guard every change with existence checks. Never drop or alter existing data.
-- Row-level security: Agents see only tickets assigned to or created by them. Enforce it in repository SQL through `ICurrentUser`, not only in views.
-- Authorization: the fallback policy requires an authenticated user. Use `Policies.AdminOnly`, `Policies.ManageTickets` and `Policies.WorkTickets`. Viewer is read-only.
+- Row-level security: Agents see only tickets assigned to or created by them. Clients see only their company's tickets. The rule lives in `TicketAccess` (`CanView` and its SQL twin `SqlScope`); change both together.
+- Authorization: the fallback policy requires a **staff** role, so a new page is closed to clients by default. Use `Policies.AdminOnly`, `Policies.ManageTickets` and `Policies.WorkTickets`. Viewer is read-only.
 - Managers may manage only Agent/Viewer accounts in their own team.
 - Antiforgery validation is global (`AutoValidateAntiforgeryTokenAttribute`). Forms must include the token.
 - Use parameterized Dapper queries only. No string-built SQL from user input.
 - Attachments are stored under `App_Data/attachments` (outside `wwwroot`) and streamed through authenticated controllers.
 - SLA hours and attachment limits live in `appsettings.json` (`Sla`, `Attachments`).
 - Passwords use `PasswordHasher<AppUser>` (PBKDF2).
+
+## Client portal (`/Portal`)
+
+- `Roles.Client` is an external user. `Users.CompanyId` (table `dbo.Companies`) identifies them; they have no team or manager. Only Admins manage client accounts and companies.
+- `PortalController` is the only controller for clients (`Policies.ClientPortal`). Load tickets there with `GetScopedAsync`, never `GetAsync`. Do not load history, remarks, internal comments or staff lists in it.
+- `ClientRequests.CompanyId` decides which client sees a ticket. NULL means staff only. `ClientName` keeps the original text; queries show `COALESCE(company name, ClientName)`.
+- Admins link older tickets by client name on `/Companies`. On edit, only Admin and Manager can change a ticket's company.
+- Attachments have no internal flag: a client sees every file on a linked ticket. Internal comments are hidden.
+- Export is open to every role: staff through `ClientRequests/ExportToExcel`, clients through `Portal/Export`. Row scope applies. Remarks are left out for Viewers and clients, and only Admin and Manager can export archived tickets.
+- A client reply does not set `FirstResponseDate`. It moves `Waiting for Client` to `In Progress`.
+- Archived tickets are not shown in the portal. Closed tickets accept no client replies or files.
+- `/Companies/AddUser` moves an existing Agent, Viewer or Client account to a company (`AddExistingUserAsync`). That is the only way from staff to client. A client can never become staff.
+- `Users.ClientSince` is set on that move. Tickets and comments from before it still count as staff work (`CreatedByRole`, `UserRole`).
+- Text from clients (file names included) must never go inside an inline script or event handler. HTML encoding does not protect it there.
+- No email is sent. Clients must sign in to see replies.
+- A build older than this feature must not share a database that has Client accounts: it treats an unknown role as allowed to see all tickets.
 
 ## Feature permissions
 
@@ -50,7 +66,7 @@ There is no test project.
 ## SLA Generator (`/SlaGenerator`)
 
 - Ported from the FMS SLA Generator v2 project. Policy `Policies.SlaGenerator` (Admin, or permission `SlaGenerator`).
-- All form logic and .docx filling run in the browser: `wwwroot/js/sla-generator.js` (form), `wwwroot/js/sla-fill.js` (fill engine, unchanged copy of `fill.js`), `wwwroot/lib/jszip/jszip.min.js` (JSZip 3.10.2).
+- All form logic and .docx filling run in the browser: `wwwroot/js/sla-generator.js` (form), `wwwroot/js/sla-fill.js` (fill engine, from `fill.js`, plus `clean()`, which drops characters Word refuses), `wwwroot/lib/jszip/jszip.min.js` (JSZip 3.10.2).
 - The Word template is the embedded resource `Resources/SlaGenerator/SlaTemplate.docx` (copy of `tagged.docx`), served only by `SlaGeneratorController.Template`. Keep it out of `wwwroot` so unauthorized users cannot download it.
 - To update the template, regenerate `tagged.docx` in the SLA Generator project and copy it over `SlaTemplate.docx`.
 - The form is five steps (Client, Contacts, What's covered, Service terms, Review) with a live preview. FMS Tech team details live in a side drawer. Every template key is registered once in the `F` registry at the top of `sla-generator.js`; keep data keys unchanged so saved client .json files and browser drafts (`fmsSla.draft.v1`, `fmsSla.team.v1`) still load.

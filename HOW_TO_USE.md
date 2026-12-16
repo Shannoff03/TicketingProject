@@ -2,7 +2,7 @@
 
 Welcome to the **FMS Tech Client Request & Support Ticket Tracker**. This guide provides step-by-step instructions for each role and user type on how to access, operate, and manage support tickets, staff permissions, and operational dashboards.
 
-> 💡 **Prefer a quick visual walkthrough?** When logged in, click your avatar in the top right &rarr; [**How to Use Guide**](http://localhost:5237/Account/HowToUse) (or visit [**My Profile**](http://localhost:5237/Account/Profile)) to see a clean, 3-minute visual guide customized strictly to your assigned role!
+> 💡 **Prefer a quick visual walkthrough?** When logged in, click your avatar in the top right, open [**My Profile**](http://localhost:5237/Account/Profile), then choose [**How to Use Guide**](http://localhost:5237/Account/HowToUse) to see a clean, 3-minute visual guide customized strictly to your assigned role!
 
 ---
 
@@ -25,6 +25,38 @@ Use these accounts to sign in, depending on the workflow you want to test. Passw
 | **👁️ Executive Viewer** | `viewer` | Alex Reed | **Read-Only**: Can observe the operational dashboard, search tickets, view comments, and inspect attachments without edit permissions. |
 
 > **Password Note:** If prompted to update credentials upon logging in, choose any new secure password with at least 8 characters.
+
+---
+
+## 🏢 Client Portal (External Clients)
+
+External clients sign in on the same page as staff and land on **My Tickets**. A client has a **company** instead of a manager or team.
+
+**Set up a client (Admin only)**
+
+1. Open **Users > Client Companies** and choose **Add Company**.
+2. Choose **Add user** next to the company.
+   * **The user already has an account:** choose it from the list. The username and password stay the same.
+   * **The user has no account:** choose **Create Account**, then give the client their username and first password.
+3. A staff account that you add becomes a client. It loses staff access, its open tickets become unassigned, and it cannot become staff again. Admins and managers must first be changed to Agent or Viewer.
+4. To show older tickets to a company, use **Tickets not linked to a company** on the same page. Check the tickets first.
+
+**What a client can do**
+
+* Raise a ticket with a type, priority, description and files.
+* See every ticket of their own company, with its status, public replies and files.
+* Export their company's tickets to Excel from the profile button.
+* Reply and add files until the ticket is closed. A reply to a **Waiting for Client** ticket moves it to **In Progress**.
+
+**What a client cannot see**
+
+* Other companies' tickets, internal notes, remarks, change history, staff pages and archived tickets.
+
+**Staff must know**
+
+* Files have no internal option. The client sees every file on a ticket linked to their company.
+* The portal sends no email. Clients must sign in to see replies.
+* If you deactivate a company, its users are signed out and cannot sign in.
 
 ---
 
@@ -107,7 +139,7 @@ The System Administrator has unrestricted access across all departments, users, 
 
 #### D. System-Wide Ticket Operations
 * **Archive / Restore:** Admins can archive resolved tickets or restore previously archived requests via the **`Archived`** nav link.
-* **Export All Data:** Click **`Export All`** in the sub-header to download an Excel-compliant spreadsheet of all requests.
+* **Export All Data:** Click your profile button (top right), then **`Export All`**, to download an Excel spreadsheet of all requests that are not archived.
 
 ---
 
@@ -166,7 +198,7 @@ The Operations Manager supervises queue throughput, enforces SLA compliance, and
    * Open a ticket and scroll to the discussion section.
    * Type your comment and check **`Internal note (Staff only)`** to post private notes visible only to agents and managers, hiding them from client reports.
 5. **Exporting Reports:**
-   * Click **`Export All`** in the top sub-bar to download real-time queue data into Excel.
+   * Click your profile button (top right), then **`Export All`**, to download the tickets into Excel.
 
 #### D. Operational Dashboard (`/Dashboard`)
 * Review live ticket counts by status, priority breakdown charts, and average resolution times.
@@ -284,7 +316,7 @@ Every ticket automatically calculates its SLA status based on its priority and d
 *A: Attachments are saved securely on the server under the application's `App_Data/Uploads` directory with MIME-type validation and audit tracking.*
 
 **Q: How do I export ticket data?**  
-*A: Log in as **Admin** or **Manager** and click **`Export All`** in the sub-navigation bar to instantly download an Excel-formatted report.*
+*A: Click your profile button (top right), then **`Export All`**. Every role can do this. The file holds only the tickets that you can see: agents get their own tickets, and clients get their company's tickets.*
 
 ---
 

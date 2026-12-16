@@ -1,0 +1,27 @@
+@{
+    ViewData["Title"] = "Help";
+}
+
+<h1 class="page-title mb-4">Help</h1>
+<div class="fms-card p-4" style="max-width: 760px;">
+    <h2 class="h6 fw-bold">How do I raise a ticket?</h2>
+    <p class="text-muted">Choose <a asp-action="Create">Raise a Ticket</a>. Give it a title, a type, a priority and a description. Add screenshots or files if they help.</p>
+
+    <h2 class="h6 fw-bold">Who can see my tickets?</h2>
+    <p class="text-muted">Everyone with an account for your company, and the FMS Tech support team. Other companies cannot see them.</p>
+
+    <h2 class="h6 fw-bold">What does each status mean?</h2>
+    <ul class="text-muted">
+        <li><strong>Open:</strong> we have your ticket.</li>
+        <li><strong>In Progress:</strong> we are working on it.</li>
+        <li><strong>Waiting for you:</strong> we need an answer. Your reply moves the ticket back to In Progress.</li>
+        <li><strong>Completed:</strong> the work is done.</li>
+        <li><strong>Rejected:</strong> we will not do this request. The replies explain why.</li>
+    </ul>
+
+    <h2 class="h6 fw-bold">Will I get an email when you reply?</h2>
+    <p class="text-muted">Not yet. Sign in and open <a asp-action="Index" asp-route-view="waiting">Waiting for you</a> to see tickets that need an answer.</p>
+
+    <h2 class="h6 fw-bold">Can I reply to a closed ticket?</h2>
+    <p class="text-muted mb-0">No. Raise a new ticket and mention the old ticket number.</p>
+</div>

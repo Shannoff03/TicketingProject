@@ -13,7 +13,8 @@ namespace ClientRequestTracker.Models.ViewModels
         [Required, StringLength(64), RegularExpression(@"^[a-zA-Z0-9._\-]+$", ErrorMessage = "Letters, numbers, dot, dash and underscore only.")]
         public string Username { get; set; } = string.Empty;
 
-        [Required, StringLength(150), Display(Name = "Full name")]
+        // 100, not the column's 150: the name is copied to ClientRequests.AssignedTo and CreatedBy, which hold 100.
+        [Required, StringLength(100), Display(Name = "Full name")]
         public string FullName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Email address is required."), EmailAddress(ErrorMessage = "Please enter a valid email address."), StringLength(256), Display(Name = "Email Address")]
@@ -38,6 +39,11 @@ namespace ClientRequestTracker.Models.ViewModels
         [Display(Name = "Reporting Manager")]
         public int? ManagerUserId { get; set; }
         public string? ManagerName { get; set; }
+
+        [Display(Name = "Company")]
+        public int? CompanyId { get; set; }
+        public IEnumerable<SelectListItem> CompanyOptions { get; set; } = Enumerable.Empty<SelectListItem>();
+
         public IEnumerable<SelectListItem> ManagerOptions { get; set; } = Enumerable.Empty<SelectListItem>();
 
         public IEnumerable<SelectListItem> TeamOptions { get; set; } = Enumerable.Empty<SelectListItem>();

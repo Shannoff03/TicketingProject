@@ -1,0 +1,14 @@
+@* Shows the company field for a client, and team and manager for staff. The server applies the same rule. *@
+<script>
+    (function () {
+        var role = document.getElementById('Role');
+        function sync() {
+            var kind = role.value === '@Roles.Client' ? 'client' : 'staff';
+            document.querySelectorAll('[data-role-show]').forEach(function (el) {
+                el.hidden = el.dataset.roleShow !== kind;
+            });
+        }
+        role.addEventListener('change', sync);
+        sync();
+    })();
+</script>

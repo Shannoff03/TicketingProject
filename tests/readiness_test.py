@@ -12,7 +12,7 @@ import os, re, subprocess, sys, time, json, base64, hashlib, urllib.request
 from sec_test_lib import req, session, token, login, env_pw, ACCOUNTS
 import secrets
 
-DB = ["sqlcmd", "-S", os.environ.get("CRT_SQL_SERVER", "localhost"), "-d", "FMS-VTS_Tracker", "-E", "-C", "-W", "-h", "-1", "-b", "-I"]
+DB = ["sqlcmd", "-S", os.environ.get("CRT_SQL_SERVER", "localhost"), "-d", os.environ.get("CRT_SQL_DB", "FMS-VTS_Tracker"), "-E", "-C", "-W", "-h", "-1", "-b", "-I"]
 PW = "Zz@" + secrets.token_urlsafe(18)  # fresh password for the throwaway ZZ fixtures on every run
 results = []
 

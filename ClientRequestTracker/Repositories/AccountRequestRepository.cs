@@ -9,7 +9,8 @@ namespace ClientRequestTracker.Repositories
         Task<int> CreateAsync(AccountRequest request);
         Task<IReadOnlyList<AccountRequest>> GetAllAsync(string? status = null, bool managerScope = false, int? teamId = null);
         Task<AccountRequest?> GetAsync(int id);
-        Task SetStatusAsync(int id, string status, int processedByUserId, string? notes = null);
+        /// <summary>Returns false when someone else processed the request first.</summary>
+        Task<bool> SetStatusAsync(int id, string status, int processedByUserId, string? notes = null);
         Task<int> GetPendingCountAsync(bool managerScope = false, int? teamId = null);
     }
 
@@ -78,7 +79,7 @@ namespace ClientRequestTracker.Repositories
             return await con.QuerySingleOrDefaultAsync<AccountRequest>(sql, new { Id = id });
         }
 
-        public async Task SetStatusAsync(int id, string status, int processedByUserId, string? notes = null)
+        public async Task<bool> SetStatusAsync(int id, string status, int processedByUserId, string? notes = null)
         {
             const string sql = @"
                 UPDATE dbo.AccountRequests
@@ -89,7 +90,7 @@ namespace ClientRequestTracker.Repositories
                 WHERE Id = @Id AND Status = 'Pending';"; // a processed request is never rewritten
 
             await using var con = await _db.OpenAsync();
-            await con.ExecuteAsync(sql, new { Id = id, Status = status, ProcessedByUserId = processedByUserId, Notes = notes });
+            return await con.ExecuteAsync(sql, new { Id = id, Status = status, ProcessedByUserId = processedByUserId, Notes = notes }) == 1;
         }
 
         public async Task<int> GetPendingCountAsync(bool managerScope = false, int? teamId = null)

@@ -16,12 +16,21 @@
             If you need access, please speak to your manager or system administrator.
         </p>
         <div class="d-flex justify-content-center gap-2">
-            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-fms-primary">
-                <i class="bi bi-house me-1"></i> Return to Dashboard
-            </a>
-            <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-fms-secondary">
-                <i class="bi bi-ticket-detailed me-1"></i> View Tickets
-            </a>
+            @if (CurrentUser.IsClient)
+            {
+                <a asp-controller="Portal" asp-action="Index" class="btn btn-fms-primary">
+                    <i class="bi bi-ticket-detailed me-1"></i> Back to My Tickets
+                </a>
+            }
+            else
+            {
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-fms-primary">
+                    <i class="bi bi-house me-1"></i> Return to Dashboard
+                </a>
+                <a asp-controller="ClientRequests" asp-action="Index" class="btn btn-fms-secondary">
+                    <i class="bi bi-ticket-detailed me-1"></i> View Tickets
+                </a>
+            }
         </div>
     </div>
 </div>

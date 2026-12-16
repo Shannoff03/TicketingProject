@@ -3,7 +3,7 @@
    Buttons use .sbtn, not .btn, and the toast uses .sla-status, not .toast, to stay clear of Bootstrap's classes.
    Colours and fonts come from site.css (--fms-*), with fallbacks. */
 .sla-app {
-  --teal: var(--fms-primary, #3b8e99); --teal-d: var(--fms-primary-dark, #2d737c); --teal-dd: var(--fms-primary-darker, #20555c);
+  --teal: var(--fms-primary, #40949f); --teal-d: var(--fms-primary-dark, #40949f); --teal-dd: var(--fms-primary-darker, #357c86);
   --teal-soft: var(--fms-primary-subtle, #e6f4f6); --ink: var(--fms-text-main, #0f172a); --ink-2: var(--fms-text-secondary, #475569);
   --muted: var(--fms-text-muted, #64748b); --line: var(--fms-border, #e2e8f0);
   --tbc: #b45309; --tbc-bg: #fef3c7; --empty-line: #fcd34d; --empty-bg: #fffbeb; --ok: #15803d;
@@ -60,7 +60,7 @@
 .sla-app label.f .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
 .sla-app input[type=text], .sla-app input[type=email], .sla-app input[type=date] {
   font: 14px/1.4 var(--sans); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; width: 100%; min-width: 0; }
-.sla-app input[type=text]:focus, .sla-app input[type=email]:focus, .sla-app input[type=date]:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(59, 142, 153, .18); }
+.sla-app input[type=text]:focus, .sla-app input[type=email]:focus, .sla-app input[type=date]:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(64, 148, 159, .18); }
 .sla-app input.empty { border-color: var(--empty-line); background: var(--empty-bg); }
 
 /* Rarely changed fields */
@@ -135,13 +135,13 @@
 .sla-app .nav-row .count { color: var(--muted); font-size: 13px; text-align: center; }
 
 /* Document preview: the real filled .docx drawn by docx-preview, scaled to the column by fitPaper().
-   top: 84px clears the layout's sticky navbar. */
-.sla-app .paper-col { position: sticky; top: 84px; }
+   top: 116px clears the layout's sticky navbar. */
+.sla-app .paper-col { position: sticky; top: 116px; }
 .sla-app .paper-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
 .sla-app .paper-head b { font: 600 14px var(--display); }
 .sla-app .paper-head small { color: var(--muted); flex: 1; }
 .sla-app .paper-head .sbtn.link { font-size: 13px; }
-.sla-app .paper { position: relative; background: #e5e9ee; border: 1px solid #d5dde6; border-radius: 4px; height: calc(100vh - 140px); min-height: 420px; overflow: auto; }
+.sla-app .paper { position: relative; background: #e5e9ee; border: 1px solid #d5dde6; border-radius: 4px; height: calc(100vh - 172px); min-height: 420px; overflow: auto; }
 .sla-app .paper-msg { margin: 0; padding: 24px; color: var(--ink-2); }
 /* Override docx-preview's grey wrapper padding; its own rules are single-class, so these win. */
 .sla-app .paper .sla-docx-wrapper { background: transparent; padding: 16px; }
@@ -164,7 +164,7 @@
 /* The wrapper must not change the text: docx-preview styles "p.<style> span", which would otherwise
    override the run's own colour, font and size on this span. */
 .sla-app .paper .sla-f { color: inherit; font: inherit; min-height: 0; cursor: pointer; border-radius: 2px; transition: background-color .2s, box-shadow .2s; }
-.sla-app .paper .sla-f:hover { background: rgba(59, 142, 153, .14); }
+.sla-app .paper .sla-f:hover { background: rgba(64, 148, 159, .14); }
 /* The preview is drawn at roughly half size, so the outline is thick enough to survive the zoom. */
 .sla-app .paper .sla-f.hit { background: #fde68a; box-shadow: 0 0 0 4px #f59e0b; animation: sla-hit 1s ease-out 1; }
 @keyframes sla-hit { 0% { box-shadow: 0 0 0 4px #f59e0b, 0 0 0 18px rgba(245, 158, 11, .45); } 100% { box-shadow: 0 0 0 4px #f59e0b, 0 0 0 18px rgba(245, 158, 11, 0); } }
@@ -246,7 +246,7 @@
 
 /* Saved clients and FMS Tech people (stored in the database) */
 .sla-app select { font: 14px/1.4 var(--sans); color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; max-width: 100%; height: 38px; }
-.sla-app select:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(59, 142, 153, .18); }
+.sla-app select:focus { outline: none; border-color: var(--teal); box-shadow: 0 0 0 3px rgba(64, 148, 159, .18); }
 
 /* Client bar: one row for the saved client, one quieter row for .json files */
 .sla-app .client-bar { border: 1px solid var(--line); border-radius: 12px; background: #fff; margin: -4px 0 20px; }

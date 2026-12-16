@@ -10,8 +10,8 @@
         <h3 class="fw-bold mb-3">Notice</h3>
         <p class="text-secondary mb-4">@msg</p>
         <div class="d-flex justify-content-center gap-2">
-            <a asp-controller="Dashboard" asp-action="Index" class="btn btn-fms-primary">
-                <i class="bi bi-house me-1"></i> Back to Dashboard
+            <a asp-controller="@(CurrentUser.IsClient ? "Portal" : "Dashboard")" asp-action="Index" class="btn btn-fms-primary">
+                <i class="bi bi-house me-1"></i> @(CurrentUser.IsClient ? "Back to My Tickets" : "Back to Dashboard")
             </a>
             <button onclick="history.back()" class="btn btn-fms-secondary">
                 <i class="bi bi-arrow-left me-1"></i> Go Back

@@ -20,6 +20,14 @@ namespace ClientRequestTracker.Models
         public int? ManagerUserId { get; set; }
         public string? ManagerName { get; set; }
 
+        /// <summary>Set only for <see cref="Roles.Client"/> accounts.</summary>
+        public int? CompanyId { get; set; }
+        public string? CompanyName { get; set; }
+        public bool CompanyIsActive { get; set; }
+
+        /// <summary>Active account and, for a client, an active company.</summary>
+        public bool CanSignIn => IsActive && (Role != Roles.Client || (CompanyId.HasValue && CompanyIsActive));
+
         public int OpenTicketCount { get; set; }
     }
 }

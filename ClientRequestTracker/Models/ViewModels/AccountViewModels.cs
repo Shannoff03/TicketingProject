@@ -8,10 +8,10 @@ namespace ClientRequestTracker.Models.ViewModels
     // ------------------------------------------------------------------
     public class LoginViewModel
     {
-        [Required, Display(Name = "Username")]
+        [Required, StringLength(64), Display(Name = "Username")]
         public string Username { get; set; } = string.Empty;
 
-        [Required, DataType(DataType.Password)]
+        [Required, StringLength(256), DataType(DataType.Password)]
         public string Password { get; set; } = string.Empty;
 
         [Display(Name = "Keep me signed in")]
@@ -22,7 +22,7 @@ namespace ClientRequestTracker.Models.ViewModels
 
     public class ChangePasswordViewModel
     {
-        [Required, DataType(DataType.Password), Display(Name = "Current password")]
+        [Required, StringLength(256), DataType(DataType.Password), Display(Name = "Current password")]
         public string CurrentPassword { get; set; } = string.Empty;
 
         [Required, DataType(DataType.Password), Display(Name = "New password")]

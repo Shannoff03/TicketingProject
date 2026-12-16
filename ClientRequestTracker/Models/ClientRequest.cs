@@ -72,11 +72,17 @@ namespace ClientRequestTracker.Models
 
         public DateTime? FirstResponseDate { get; set; }
 
+        /// <summary>Company whose client users may see this ticket. Null means staff only.</summary>
+        public int? CompanyId { get; set; }
+
         // ---- Read-only, populated by joins ----
         public string? AssignedToName { get; set; }
         public string? CreatedByName { get; set; }
         public string? ManagerName { get; set; }
         public string? TeamName { get; set; }
+        public string? CompanyName { get; set; }
+        public string? CreatedByRole { get; set; }
+        public bool RaisedByClient => CreatedByRole == Roles.Client;
         public int CommentCount { get; set; }
         public int AttachmentCount { get; set; }
 

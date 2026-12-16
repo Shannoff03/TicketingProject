@@ -14,6 +14,8 @@ namespace ClientRequestTracker.Repositories
         Task<Dictionary<string, int>> GetViewCountsAsync(ICurrentUser user, CancellationToken ct = default);
         Task<IReadOnlyList<ClientRequest>> GetForExportAsync(TicketQuery query, ICurrentUser user, int maxRows, CancellationToken ct = default);
         Task<ClientRequest?> GetAsync(int id, CancellationToken ct = default);
+        /// <summary>Loads a ticket only when it is inside the user's row-level scope and not archived.</summary>
+        Task<ClientRequest?> GetScopedAsync(int id, ICurrentUser user, CancellationToken ct = default);
         Task<int> CreateAsync(ClientRequest ticket, int actorId);
         Task UpdateAsync(ClientRequest updated, ClientRequest original, int actorId);
         Task ChangeStatusAsync(ClientRequest ticket, string status, int actorId);
@@ -22,6 +24,8 @@ namespace ClientRequestTracker.Repositories
 
         Task<IReadOnlyList<RequestComment>> GetCommentsAsync(int requestId, bool includeInternal);
         Task AddCommentAsync(int requestId, int userId, string body, bool isInternal);
+        /// <summary>Adds a client's reply. A ticket that was waiting for the client goes back to In Progress.</summary>
+        Task AddClientReplyAsync(int requestId, int userId, string body);
         Task<IReadOnlyList<RequestHistoryEntry>> GetHistoryAsync(int requestId);
 
         Task<IReadOnlyList<RequestAttachment>> GetAttachmentsAsync(int requestId);
@@ -39,24 +43,25 @@ namespace ClientRequestTracker.Repositories
         private const string ClosedList = "('Completed','Rejected')";
 
         private const string SelectColumns = @"
-            r.Id, r.RequestCode, r.ClientName, r.RequestDate, r.RequestType, r.Priority, r.Title,
+            r.Id, r.RequestCode, COALESCE(co.Name, r.ClientName) AS ClientName, r.CompanyId, co.Name AS CompanyName, r.RequestDate, r.RequestType, r.Priority, r.Title,
             r.AssignedTo, r.Status, r.TargetDate, r.CompletionDate, r.CreatedBy, r.CreatedDate,
             r.UpdatedDate, r.IsArchived, r.AssignedToUserId, r.CreatedByUserId, r.TeamId, r.ManagerUserId,
             r.SlaDueDate, r.FirstResponseDate,
-            au.FullName AS AssignedToName, cu.FullName AS CreatedByName, mu.FullName AS ManagerName, tm.Name AS TeamName";
+            au.FullName AS AssignedToName, cu.FullName AS CreatedByName, CASE WHEN r.RequestDate < cu.ClientSince THEN 'Agent' ELSE cu.Role END AS CreatedByRole, mu.FullName AS ManagerName, tm.Name AS TeamName";
 
         private const string Joins = @"
             FROM dbo.ClientRequests r
             LEFT JOIN dbo.Users au ON au.Id = r.AssignedToUserId
             LEFT JOIN dbo.Users cu ON cu.Id = r.CreatedByUserId
             LEFT JOIN dbo.Users mu ON mu.Id = COALESCE(r.ManagerUserId, au.ManagerUserId)
-            LEFT JOIN dbo.Teams tm ON tm.Id = r.TeamId";
+            LEFT JOIN dbo.Teams tm ON tm.Id = r.TeamId
+            LEFT JOIN dbo.Companies co ON co.Id = r.CompanyId";
 
         /// <summary>Whitelisted sort expressions (never concatenate user input into SQL).</summary>
         private static readonly Dictionary<string, string> SortMap = new(StringComparer.OrdinalIgnoreCase)
         {
             ["code"] = "r.Id",
-            ["client"] = "r.ClientName",
+            ["client"] = "COALESCE(co.Name, r.ClientName)",
             ["title"] = "r.Title",
             ["type"] = "r.RequestType",
             ["priority"] = "CASE r.Priority WHEN 'Critical' THEN 4 WHEN 'High' THEN 3 WHEN 'Medium' THEN 2 ELSE 1 END",
@@ -77,11 +82,11 @@ namespace ClientRequestTracker.Repositories
             var p = new DynamicParameters();
             p.Add("Archived", q.Archived);
             p.Add("Me", user.Id);
+            p.Add("MyCompany", user.CompanyId);
             p.Add("Now", DateTime.Now);
 
-            // Row-level security: agents only see tickets they are involved in.
-            if (!user.SeesAllTickets)
-                sb.Append(" AND (r.AssignedToUserId = @Me OR r.CreatedByUserId = @Me)");
+            // Row-level security: agents see tickets they are involved in, clients see their company's.
+            sb.Append(TicketAccess.SqlScope(user));
 
             if (!q.Archived)
             {
@@ -99,7 +104,10 @@ namespace ClientRequestTracker.Repositories
 
             if (q.Search != null)
             {
-                sb.Append(" AND (r.RequestCode LIKE @Search OR r.Title LIKE @Search OR r.ClientName LIKE @Search OR r.AssignedTo LIKE @Search");
+                sb.Append(" AND (r.RequestCode LIKE @Search OR r.Title LIKE @Search");
+                // Clients cannot search staff names or the original client name.
+                if (!user.IsClient)
+                    sb.Append(" OR r.ClientName LIKE @Search OR r.AssignedTo LIKE @Search OR r.CompanyId IN (SELECT Id FROM dbo.Companies WHERE Name LIKE @Search)");
                 if (int.TryParse(q.Search, out var idSearch))
                 {
                     sb.Append(" OR r.Id = @IdSearch");
@@ -114,6 +122,7 @@ namespace ClientRequestTracker.Repositories
             if (q.AssigneeId == -1) sb.Append(" AND r.AssignedToUserId IS NULL");
             else if (q.AssigneeId.HasValue) { sb.Append(" AND r.AssignedToUserId = @AssigneeId"); p.Add("AssigneeId", q.AssigneeId); }
             if (q.TeamId.HasValue) { sb.Append(" AND r.TeamId = @TeamId"); p.Add("TeamId", q.TeamId); }
+            if (q.CompanyId.HasValue) { sb.Append(" AND r.CompanyId = @CompanyId"); p.Add("CompanyId", q.CompanyId); }
             // Sargable date range (no CAST on the column so indexes can be used).
             if (q.DateFrom.HasValue) { sb.Append(" AND r.RequestDate >= @DateFrom"); p.Add("DateFrom", q.DateFrom.Value.Date); }
             if (q.DateTo.HasValue) { sb.Append(" AND r.RequestDate < @DateTo"); p.Add("DateTo", q.DateTo.Value.Date.AddDays(1)); }
@@ -171,7 +180,7 @@ namespace ClientRequestTracker.Repositories
 
         public async Task<Dictionary<string, int>> GetViewCountsAsync(ICurrentUser user, CancellationToken ct = default)
         {
-            var scope = user.SeesAllTickets ? "" : " AND (r.AssignedToUserId = @Me OR r.CreatedByUserId = @Me)";
+            var scope = TicketAccess.SqlScope(user);
             var sql = $@"
                 SELECT
                     SUM(CASE WHEN r.Status NOT IN {ClosedList} THEN 1 ELSE 0 END) AS active,
@@ -185,7 +194,7 @@ namespace ClientRequestTracker.Repositories
                 WHERE r.IsArchived = 0{scope};";
 
             await using var con = await _db.OpenAsync(ct);
-            var row = await con.QuerySingleAsync(new CommandDefinition(sql, new { Me = user.Id, Now = DateTime.Now }, cancellationToken: ct));
+            var row = await con.QuerySingleAsync(new CommandDefinition(sql, new { Me = user.Id, MyCompany = user.CompanyId, Now = DateTime.Now }, cancellationToken: ct));
             var dict = new Dictionary<string, int>();
             foreach (var kv in (IDictionary<string, object>)row)
                 dict[kv.Key] = kv.Value == null ? 0 : Convert.ToInt32(kv.Value);
@@ -198,7 +207,7 @@ namespace ClientRequestTracker.Repositories
             var (where, p) = BuildWhere(q, user);
             p.Add("Max", maxRows);
             var sql = $@"
-                SELECT TOP (@Max) {SelectColumns}, r.Description, r.Remarks
+                SELECT TOP (@Max) {SelectColumns}, r.Description{(user.IsClient ? "" : ", r.Remarks")}
                 {Joins}
                 {where}
                 {OrderBy(q)};";
@@ -215,6 +224,14 @@ namespace ClientRequestTracker.Repositories
             return await con.QuerySingleOrDefaultAsync<ClientRequest>(new CommandDefinition(sql, new { Id = id }, cancellationToken: ct));
         }
 
+        public async Task<ClientRequest?> GetScopedAsync(int id, ICurrentUser user, CancellationToken ct = default)
+        {
+            var sql = $@"SELECT {SelectColumns}, r.Description {Joins} WHERE r.Id = @Id AND r.IsArchived = 0{TicketAccess.SqlScope(user)};";
+            await using var con = await _db.OpenAsync(ct);
+            return await con.QuerySingleOrDefaultAsync<ClientRequest>(new CommandDefinition(sql,
+                new { Id = id, Me = user.Id, MyCompany = user.CompanyId }, cancellationToken: ct));
+        }
+
         // ------------------------------------------------------------------
         // Writes
         // ------------------------------------------------------------------
@@ -223,11 +240,11 @@ namespace ClientRequestTracker.Repositories
             const string sql = @"
                 INSERT INTO dbo.ClientRequests
                     (ClientName, RequestType, Priority, Title, Description, AssignedTo, Status, TargetDate,
-                     CompletionDate, Remarks, CreatedBy, AssignedToUserId, CreatedByUserId, TeamId, SlaDueDate, ManagerUserId)
+                     CompletionDate, Remarks, CreatedBy, AssignedToUserId, CreatedByUserId, TeamId, CompanyId, SlaDueDate, ManagerUserId)
                 VALUES
                     (@ClientName, @RequestType, @Priority, @Title, @Description, @AssignedTo, @Status, @TargetDate,
                      CASE WHEN @Status IN ('Completed', 'Closed', 'Resolved') THEN GETDATE() ELSE NULL END,
-                     @Remarks, @CreatedBy, @AssignedToUserId, @CreatedByUserId, @TeamId, @SlaDueDate,
+                     @Remarks, @CreatedBy, @AssignedToUserId, @CreatedByUserId, @TeamId, @CompanyId, @SlaDueDate,
                      (SELECT ManagerUserId FROM dbo.Users WHERE Id = @AssignedToUserId));
 
                 DECLARE @NewId INT = CAST(SCOPE_IDENTITY() AS INT);
@@ -279,6 +296,7 @@ namespace ClientRequestTracker.Repositories
             Track("Team", o.TeamName, u.TeamName);
             Track("Subject", o.Title, u.Title);
             Track("Client", o.ClientName, u.ClientName);
+            Track("Company", o.CompanyName, u.CompanyName);
             Track("Type", o.RequestType, u.RequestType);
             Track("Target date", o.TargetDate?.ToString("dd MMM yyyy"), u.TargetDate?.ToString("dd MMM yyyy"));
             if (!string.Equals(o.Description, u.Description, StringComparison.Ordinal)) Track("Description", "(previous)", "(edited)");
@@ -289,6 +307,7 @@ namespace ClientRequestTracker.Repositories
             const string sql = @"
                 UPDATE dbo.ClientRequests SET
                     ClientName = @ClientName,
+                    CompanyId = @CompanyId,
                     RequestType = @RequestType,
                     Priority = @Priority,
                     Title = @Title,
@@ -387,7 +406,7 @@ namespace ClientRequestTracker.Repositories
         public async Task<IReadOnlyList<RequestComment>> GetCommentsAsync(int requestId, bool includeInternal)
         {
             var sql = @"
-                SELECT c.Id, c.RequestId, c.UserId, u.FullName AS UserFullName, u.Role AS UserRole,
+                SELECT c.Id, c.RequestId, c.UserId, u.FullName AS UserFullName, CASE WHEN c.CreatedDate < u.ClientSince THEN 'Agent' ELSE u.Role END AS UserRole,
                        c.Body, c.IsInternal, c.CreatedDate
                 FROM dbo.RequestComments c
                 JOIN dbo.Users u ON u.Id = c.UserId
@@ -410,6 +429,34 @@ namespace ClientRequestTracker.Repositories
             await using var con = await _db.OpenAsync();
             await using var tx = await con.BeginTransactionAsync();
             await con.ExecuteAsync(sql, new { RequestId = requestId, UserId = userId, Body = body, IsInternal = isInternal }, tx);
+            await tx.CommitAsync();
+        }
+
+        public async Task AddClientReplyAsync(int requestId, int userId, string body)
+        {
+            // FirstResponseDate is left alone: it measures the first answer from staff.
+            const string sql = @"
+                INSERT INTO dbo.RequestComments (RequestId, UserId, Body, IsInternal) VALUES (@RequestId, @UserId, @Body, 0);
+
+                DECLARE @Old NVARCHAR(50);
+                UPDATE dbo.ClientRequests
+                SET @Old = Status,
+                    Status = CASE WHEN Status = @Waiting THEN @InProgress ELSE Status END,
+                    UpdatedDate = GETDATE()
+                WHERE Id = @RequestId;
+
+                INSERT INTO dbo.RequestHistory (RequestId, UserId, Action, NewValue)
+                VALUES (@RequestId, @UserId, 'Commented', 'Client reply');
+                IF @Old = @Waiting
+                    INSERT INTO dbo.RequestHistory (RequestId, UserId, Action, FieldName, OldValue, NewValue)
+                    VALUES (@RequestId, @UserId, 'Status', 'Status', @Waiting, @InProgress);";
+            await using var con = await _db.OpenAsync();
+            await using var tx = await con.BeginTransactionAsync();
+            await con.ExecuteAsync(sql, new
+            {
+                RequestId = requestId, UserId = userId, Body = body,
+                Waiting = TicketStatus.WaitingForClient, InProgress = TicketStatus.InProgress
+            }, tx);
             await tx.CommitAsync();
         }
 

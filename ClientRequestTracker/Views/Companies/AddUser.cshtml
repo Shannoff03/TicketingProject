@@ -1,0 +1,87 @@
+@model ClientRequestTracker.Models.ViewModels.CompanyAddUserViewModel
+@{
+    ViewData["Title"] = $"Add User: {Model.Company.Name}";
+    var staff = Model.Accounts.Where(u => u.Role != Roles.Client).ToList();
+    var clients = Model.Accounts.Where(u => u.Role == Roles.Client).ToList();
+}
+
+<div class="row">
+    <div class="col-12">
+        <div class="page-head d-flex justify-content-between">
+            <h1 class="page-title mb-0">Add User to @Model.Company.Name</h1>
+            <a asp-action="Index" class="btn btn-fms-secondary btn-sm"><i class="bi bi-arrow-left me-1"></i> Back</a>
+        </div>
+
+        <div class="fms-card shadow-sm mb-4">
+            <div class="fms-card-header"><h2 class="h6 fw-bold mb-0">The user already has an account</h2></div>
+            <div class="fms-card-body p-4">
+                @if (Model.Accounts.Count == 0)
+                {
+                    <p class="text-muted mb-0">There are no accounts to add.</p>
+                }
+                else
+                {
+                    <form asp-action="AddUser" asp-route-id="@Model.Company.Id" method="post"
+                          onsubmit="return confirm('Add this account to the company? A staff account loses its staff access.');">
+                        <label for="userId" class="form-label required">Account</label>
+                        <select id="userId" name="userId" class="form-select" required>
+                            <option value="">-- Choose an account --</option>
+                            @if (clients.Count > 0)
+                            {
+                                <optgroup label="Clients of other companies">
+                                    @foreach (var u in clients)
+                                    {
+                                        <option value="@u.Id" data-kind="client">@u.FullName (@u.Username) - @u.CompanyName@(u.IsActive ? "" : ", inactive")</option>
+                                    }
+                                </optgroup>
+                            }
+                            @if (staff.Count > 0)
+                            {
+                                <optgroup label="Staff">
+                                    @foreach (var u in staff)
+                                    {
+                                        <option value="@u.Id" data-kind="staff">@u.FullName (@u.Username) - @u.Role@(u.IsActive ? "" : ", inactive")</option>
+                                    }
+                                </optgroup>
+                            }
+                        </select>
+                        <div class="form-text small">Admins and managers are not listed. To add one, first change their role to Agent or Viewer.</div>
+
+                        <div class="alert alert-warning small mt-3 mb-0" data-notice="staff" hidden>
+                            This staff account becomes a <strong>client</strong>. It loses its team, manager and staff pages, and its open tickets become unassigned.
+                            You cannot change it back to staff.
+                        </div>
+                        <div class="alert alert-info small mt-3 mb-0" data-notice="client" hidden>
+                            This client moves to @Model.Company.Name and no longer sees the tickets of their current company.
+                        </div>
+                        <p class="text-muted small mt-3 mb-0">The username and password stay the same. The user must sign in again.</p>
+                        <div class="text-end pt-3 mt-3 border-top">
+                            <button type="submit" class="btn btn-fms-primary"><i class="bi bi-person-check"></i> Add to Company</button>
+                        </div>
+                    </form>
+                    <script>
+                        (function () {
+                            var select = document.getElementById('userId');
+                            function sync() {
+                                var kind = select.selectedOptions[0].dataset.kind;
+                                document.querySelectorAll('[data-notice]').forEach(function (el) { el.hidden = el.dataset.notice !== kind; });
+                            }
+                            select.addEventListener('change', sync);
+                            sync();
+                        })();
+                    </script>
+                }
+            </div>
+        </div>
+
+        <div class="fms-card shadow-sm">
+            <div class="fms-card-body p-4 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+                <div>
+                    <h2 class="h6 fw-bold mb-1">The user has no account</h2>
+                    <div class="text-muted small">Create a new client account for this company.</div>
+                </div>
+                <a asp-controller="Users" asp-action="Create" asp-route-companyId="@Model.Company.Id" class="btn btn-fms-secondary text-nowrap"><i class="bi bi-person-plus me-1"></i> Create Account</a>
+            </div>
+        </div>
+    </div>
+</div>
