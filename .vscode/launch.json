@@ -10,7 +10,7 @@
             "request": "launch",
             "preLaunchTask": "build",
             // If you have changed target frameworks, make sure to update the program path.
-            "program": "${workspaceFolder}/ClientRequestTracker/bin/Debug/net9.0/ClientRequestTracker.dll",
+            "program": "${workspaceFolder}/ClientRequestTracker/bin/Debug/net10.0/ClientRequestTracker.dll",
             "args": [],
             "cwd": "${workspaceFolder}/ClientRequestTracker",
             "stopAtEntry": false,

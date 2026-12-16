@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-FMS Tech Client Request & Support Ticket Tracker. ASP.NET Core 9.0 MVC, Dapper, Microsoft SQL Server. No Entity Framework.
+FMS Tech Client Request & Support Ticket Tracker. ASP.NET Core 10.0 MVC, Dapper, Microsoft SQL Server. No Entity Framework.
 
 ## Commands
 

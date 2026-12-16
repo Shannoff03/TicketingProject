@@ -1,6 +1,6 @@
 # FMS Tech Client Request & Support Ticket Tracker
 
-A web app where FMS Tech staff and clients raise, assign and follow support tickets. It is built with ASP.NET Core 9 MVC, Dapper and Microsoft SQL Server.
+A web app where FMS Tech staff and clients raise, assign and follow support tickets. It is built with ASP.NET Core 10 MVC, Dapper and Microsoft SQL Server.
 
 - [Run the project step by step](#run-the-project-step-by-step)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -19,7 +19,7 @@ Other guides: [HOW_TO_USE.md](HOW_TO_USE.md) (using the app, role by role), [DEP
 
 | Tool | Notes |
 |---|---|
-| [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) | Check with `dotnet --list-sdks`. A newer SDK also works if the ASP.NET Core 9 runtime is installed. |
+| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Check with `dotnet --list-sdks`. A newer SDK also works if the ASP.NET Core 10 runtime is installed. |
 | SQL Server (Developer or Express) | Your Windows account must be allowed to create a database. |
 | SQL Server Management Studio, or `sqlcmd` | To create the database. |
 | Visual Studio 2022 or later | Optional. You can also use the terminal. |
