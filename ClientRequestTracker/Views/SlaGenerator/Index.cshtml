@@ -57,6 +57,12 @@
                     <label class="edit-toggle" title="Change the contract wording for this client">
                         <span class="switch"><input type="checkbox" id="editWording"><span></span></span> Edit wording
                     </label>
+                    @* Zoom, shown only in the larger view. See setPaperZoom in sla-generator.js. *@
+                    <div class="paper-zoom" role="group" aria-label="Zoom">
+                        <button type="button" class="sbtn sm" id="btnZoomOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+                        <button type="button" class="sbtn sm" id="btnZoomFit" title="Fit to width" aria-label="Zoom level, click to fit to width">100%</button>
+                        <button type="button" class="sbtn sm" id="btnZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+                    </div>
                     <button type="button" class="sbtn sm" id="btnPaperSize">
                         <svg class="i-larger" aria-hidden="true" viewBox="0 0 16 16"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" /></svg>
                         <svg class="i-smaller" aria-hidden="true" viewBox="0 0 16 16"><path d="M13 7H9V3M9 7l4.5-4.5M3 9h4v4M7 9l-4.5 4.5" /></svg>

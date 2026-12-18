@@ -145,6 +145,11 @@
   font-size: 12px; font-weight: 500; line-height: 22px; padding: 0 10px; border-radius: 11px; background: #f1f5f9; color: var(--ink-2); }
 .sla-app .paper-head small:empty { visibility: hidden; }
 .sla-app .paper-head small[data-kind="todo"] { background: var(--tbc-bg); color: var(--tbc); }
+/* Clickable while something is TBC: steps through the TBC marks in the preview. */
+.sla-app .paper-head small[data-kind="tbc"] { background: var(--tbc-bg); color: var(--tbc); }
+.sla-app .paper-head small[role="button"] { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.sla-app .paper-head small[role="button"]:hover { background: #fde68a; }
+.sla-app .paper-head small[role="button"]:focus-visible { outline: 2px solid var(--tbc); outline-offset: 2px; }
 .sla-app .paper-head small[data-kind="done"] { background: #dcfce7; color: var(--ok); }
 .sla-app .paper-head small[data-kind="field"] { background: var(--teal-soft); color: var(--teal-dd); }
 .sla-app .paper-head .edit-toggle { grid-area: edit; justify-self: end; }
@@ -181,6 +186,8 @@
 @keyframes sla-hit { 0% { box-shadow: 0 0 0 4px #f59e0b, 0 0 0 18px rgba(245, 158, 11, .45); } 100% { box-shadow: 0 0 0 4px #f59e0b, 0 0 0 18px rgba(245, 158, 11, 0); } }
 @media (prefers-reduced-motion: reduce) { .sla-app .paper .sla-f.hit { animation: none; } }
 .sla-app .paper .sla-f.hit mark.tbc { background: transparent; }
+.sla-app .paper mark.tbc.cur { box-shadow: 0 0 0 4px #f59e0b; animation: sla-hit 1s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .sla-app .paper mark.tbc.cur { animation: none; } }
 
 /* The template's body font is Myriad Pro, which most PCs do not have. Word then uses the altName from the
    template's font table (Segoe UI; Corbel for Myriad Pro Cond). These aliases make the preview substitute
@@ -222,7 +229,11 @@
 
 /* Larger view: the same preview, pinned over the page. */
 .sla-app .paper-col.big { position: fixed; top: 16px; right: 16px; bottom: 16px; left: 16px; z-index: 1060; height: auto; min-height: 0; }
-.sla-app .paper-col.big .paper-head { grid-template: "title state edit size" auto / auto minmax(0, 1fr) auto auto; gap: 12px 20px; padding: 12px 20px; }
+.sla-app .paper-col.big .paper-head { grid-template: "title state edit zoom size" auto / auto minmax(0, 1fr) auto auto auto; gap: 12px 20px; padding: 12px 20px; }
+.sla-app .paper-zoom { grid-area: zoom; display: none; align-items: center; gap: 4px; }
+.sla-app .paper-col.big .paper-zoom { display: flex; }
+.sla-app .paper-zoom .sbtn { min-width: 32px; justify-content: center; font-variant-numeric: tabular-nums; }
+.sla-app #btnZoomFit { min-width: 60px; }
 
 /* FMS Tech team drawer. visibility: hidden keeps its fields out of the tab order while closed. */
 .sla-app .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100vw); background: #fff; box-shadow: -20px 0 40px -20px rgba(15, 23, 42, .35);

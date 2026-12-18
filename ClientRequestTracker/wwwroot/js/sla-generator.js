@@ -60,12 +60,11 @@ const SERVICES = [
   ['Knowledge transfer', 'Short training sessions and user guides'],
 ];
 SERVICES.forEach(([n], i) => def('coverage', 'svc_on' + (i + 1), n, true, { bool: 1 }));
-def('coverage', 'remove_unused_rows', 'Leave out switched-off rows', false, { bool: 1 });
 
 const PRI = ['P1 Critical', 'P2 High', 'P3 Medium', 'P4 Low'];
 const TCOLS = [['resp', 'Response'], ['upd', 'Updates'], ['rest', 'Workaround / restore'], ['res', 'Resolution'], ['cov', 'Coverage']];
 const TDEF = {
-  1: ['4 hours', 'Every 4 hours', '24 hours', '5 business days', '24 × 7'],
+  1: ['4 hours', 'Every hour', '24 hours', '5 business days', '24 × 7'],
   2: ['8 hours', 'Daily', '3 business days', '10 business days', 'Business hours'],
   3: ['2 business days', 'Every 3 business days', '10 business days', 'Next planned release', 'Business hours'],
   4: ['3 business days', 'Weekly', 'Not applicable', 'Next planned release or as agreed', 'Business hours'],
@@ -146,6 +145,9 @@ function cleanData(d) {
 function setData(d) {
   D = cleanData(d);
   if (!String(D.rev_author || '').trim() && app.dataset.author) D.rev_author = app.dataset.author;
+  // The standard P1 update interval changed from "Every 4 hours" to "Every hour" (2026-12-18). Data that used the
+  // old standard terms in full moves to the new standard; terms someone customised are left as they were.
+  if (D.t_p1_upd === 'Every 4 hours' && STD_KEYS.every((k) => k === 't_p1_upd' || String(D[k] ?? '') === String(F[k].def))) D.t_p1_upd = F.t_p1_upd.def;
   termsMode = STD_KEYS.every((k) => String(D[k] ?? '') === String(F[k].def)) ? 'standard' : 'custom';
   reviewAuto = !D.review_date || (D.effective_date && D.review_date === plusYear(D.effective_date));
 }
@@ -217,7 +219,7 @@ const STEPS = [
 
   { id: 'coverage', title: "What's covered", render: () => `
     <h2>What does the agreement cover?</h2>
-    <p class="lead">Switch off anything the client does not use. Switched-off items print as "No" in sections 2.2 and 4.</p>
+    <p class="lead">Switch off anything the client does not use. Switched-off items are left out of sections 2.2 and 4, and the rest keep their order.</p>
     <div class="group"><h3>Software</h3><div class="toggle-list">
       ${SOFTWARE.map((s) => `<div class="trow${D['sw_on' + s.n] ? '' : ' off'}">${sw('sw_on' + s.n)}
         <div><div class="name">${s.name}</div><div class="inline">${s.fields.map(([k, ph]) =>
@@ -227,7 +229,6 @@ const STEPS = [
       <div class="toggle-list svc-grid">
         ${SERVICES.map(([n, d], i) => `<label class="trow${D['svc_on' + (i + 1)] ? '' : ' off'}">${sw('svc_on' + (i + 1))}<div><div class="name">${n}</div><div class="desc">${d}</div></div></label>`).join('')}
       </div>
-      <label class="check"><input type="checkbox" data-k="remove_unused_rows"${D.remove_unused_rows ? ' checked' : ''}> Leave switched-off items out of the document instead of printing "No"</label>
     </div>` },
 
   { id: 'terms', title: 'Service terms', render: () => {
@@ -294,7 +295,39 @@ const STEP_HEADING = { contacts: 'Parties and Term', coverage: 'Software Covered
 let previewSeq = 0, previewTimer = null, previewKey = null, previewShown = false;
 
 // The small label under the preview title. kind sets its colour: todo, done or field.
-function setPaperState(text, kind = '') { const s = $('#paperState'); s.textContent = text; s.dataset.kind = kind; }
+function setPaperState(text, kind = '') {
+  const s = $('#paperState'); s.textContent = text; s.dataset.kind = kind;
+  // While something is TBC the badge is a button: each click jumps to the next TBC (see nextTbc).
+  const go = kind === 'todo' || kind === 'tbc';
+  s.tabIndex = go ? 0 : -1;
+  if (go) { s.setAttribute('role', 'button'); s.title = 'Go to the next TBC in the document'; }
+  else { s.removeAttribute('role'); s.removeAttribute('title'); }
+}
+
+// Steps through the TBC marks in document order, wrapping at the end. Reset on each new preview.
+let tbcIdx = -1;
+function nextTbc() {
+  const paper = $('#paper');
+  // Same set markTbc counts: body only, and only marks that are drawn.
+  const marks = [...paper.querySelectorAll('mark.tbc')].filter((m) => !m.closest('header, footer') && m.getClientRects().length);
+  if (!marks.length) return;
+  paper.querySelectorAll('mark.tbc.cur').forEach((m) => m.classList.remove('cur'));
+  tbcIdx = (tbcIdx + 1) % marks.length;
+  const m = marks[tbcIdx];
+  m.classList.add('cur');
+  const f = m.closest('.sla-f'), k = f && TAG_KEY[f.dataset.tag];
+  setPaperState(`TBC ${tbcIdx + 1} of ${marks.length}${k ? ': ' + F[k].label : ''}`, 'tbc');
+  const pr = paper.getBoundingClientRect(), r = m.getBoundingClientRect();
+  paper.scrollTo({
+    top: Math.max(0, paper.scrollTop + r.top - pr.top - paper.clientHeight / 3),
+    left: Math.max(0, paper.scrollLeft + r.left - pr.left - paper.clientWidth / 2),
+    behavior: reduceMotion.matches ? 'auto' : 'smooth',
+  });
+}
+$('#paperState').addEventListener('click', () => { if (/^(todo|tbc)$/.test($('#paperState').dataset.kind)) nextTbc(); });
+$('#paperState').addEventListener('keydown', (e) => {
+  if ((e.key === 'Enter' || e.key === ' ') && /^(todo|tbc)$/.test($('#paperState').dataset.kind)) { e.preventDefault(); nextTbc(); }
+});
 
 function schedulePreview(delay = 400) { clearTimeout(previewTimer); previewTimer = setTimeout(renderPreview, delay); }
 
@@ -326,6 +359,7 @@ async function renderPreview() {
     tagParagraphs(doc);
     tagFields(doc);
     tbcCount = markTbc(doc);
+    tbcIdx = -1;
     if (isEditingText()) { schedulePreview(600); return; }
     const keep = paper.scrollTop;
     paper.replaceChildren(doc);
@@ -352,11 +386,13 @@ function markTbc(root) {
   const nodes = []; while (walker.nextNode()) nodes.push(walker.currentNode);
   let count = 0;
   nodes.forEach((n) => {
+    // Page headers repeat a body field (client name) on every page: highlight them, but count only the body.
+    const inHead = !!n.parentElement.closest('header, footer');
     const parts = n.nodeValue.split('TBC');
     const frag = document.createDocumentFragment();
     parts.forEach((p, i) => {
       if (p) frag.appendChild(document.createTextNode(p));
-      if (i < parts.length - 1) { const m = document.createElement('mark'); m.className = 'tbc'; m.textContent = 'TBC'; frag.appendChild(m); count++; }
+      if (i < parts.length - 1) { const m = document.createElement('mark'); m.className = 'tbc'; m.textContent = 'TBC'; frag.appendChild(m); if (!inHead) count++; }
     });
     n.parentNode.replaceChild(frag, n);
   });
@@ -417,8 +453,9 @@ function tagFields(root) {
 // Template tags a form field fills. Most share the field's name; some are derived by sla-fill.js or toDocData.
 function tagsFor(k) {
   let m;
-  if ((m = k.match(/^sw_on(\d)$/))) return ['sw_cov' + m[1]];
-  if ((m = k.match(/^svc_on(\d+)$/))) return ['svc' + m[1]];
+  // A switch has no tag of its own (its row is left out when off), so it points at its row's other tags.
+  if ((m = k.match(/^sw_on(\d)$/))) return SOFTWARE.find((s) => s.n === +m[1]).fields.map(([f]) => f);
+  if ((m = k.match(/^svc_on(\d+)$/))) return ['svcn' + m[1]];
   const out = [k];
   if (k.startsWith('cmain_')) out.push('client_contact_' + k.slice(6));
   return out;
@@ -557,13 +594,37 @@ function showPara(pid) {
   p.classList.add('flash'); setTimeout(() => p.classList.remove('flash'), 1200);
 }
 
-// Scales the A4 pages to the width of the preview column.
+// Larger view only: null = fit to width, otherwise the zoom the user picked (1 = real page size).
+let paperZoom = null;
+const ZOOM_MIN = 0.3, ZOOM_MAX = 3, ZOOM_STEP = 0.1;
+
+// Scales the A4 pages to the width of the preview column, or to the user's zoom in the larger view.
 function fitPaper() {
   const doc = $('#paper .paper-doc'); if (!doc) return;
   const page = doc.querySelector('section.sla-docx'); if (!page) return;
   doc.style.zoom = 1;
   const need = page.offsetWidth + 32;
-  doc.style.zoom = Math.min(1, ($('#paper').clientWidth - 2) / need);
+  const fit = Math.min(1, ($('#paper').clientWidth - 2) / need);
+  const big = $('.paper-col').classList.contains('big');
+  const z = big && paperZoom !== null ? paperZoom : fit;
+  doc.style.zoom = z;
+  $('#btnZoomFit').textContent = Math.round(z * 100) + '%';
+  $('#btnZoomOut').disabled = z <= ZOOM_MIN + 0.001;
+  $('#btnZoomIn').disabled = z >= ZOOM_MAX - 0.001;
+}
+
+// Changes the zoom and keeps the same spot of the document in the middle of the view.
+function setPaperZoom(dir) {
+  const paper = $('#paper'), doc = $('#paper .paper-doc'); if (!doc) return;
+  const now = parseFloat(doc.style.zoom) || 1;
+  const cx = (paper.scrollLeft + paper.clientWidth / 2) / paper.scrollWidth;
+  const cy = (paper.scrollTop + paper.clientHeight / 2) / paper.scrollHeight;
+  // Steps land on round tens (87% -> 90% -> 100%), so the label stays readable.
+  paperZoom = dir === 0 ? null
+    : Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, dir > 0 ? Math.floor(now * 10 + 1.001) / 10 : Math.ceil(now * 10 - 1.001) / 10));
+  fitPaper();
+  paper.scrollLeft = cx * paper.scrollWidth - paper.clientWidth / 2;
+  paper.scrollTop = cy * paper.scrollHeight - paper.clientHeight / 2;
 }
 
 // Scrolls the preview to the part of the document the current step fills.
@@ -580,6 +641,7 @@ function togglePaperSize(big) {
   const col = $('.paper-col');
   big = big ?? !col.classList.contains('big');
   col.classList.toggle('big', big);
+  if (!big) paperZoom = null; // each larger view opens fitted to width
   $('#scrim').classList.toggle('open', big);
   $('#btnPaperSize span').textContent = big ? 'Smaller view' : 'Larger view';
   if (!big && editing) { const a = document.activeElement; if (a && a.closest && a.closest('#paper')) a.blur(); setEditing(false); }
@@ -640,7 +702,16 @@ app.addEventListener('input', (e) => {
     const r = $('[data-k="review_date"]'); if (r) r.value = D.review_date;
   }
   if (k === 'review_date') reviewAuto = false;
-  if (k.startsWith('sw_on') || k.startsWith('svc_on')) e.target.closest('.trow').classList.toggle('off', !e.target.checked);
+  if (k.startsWith('sw_on') || k.startsWith('svc_on')) {
+    // Each coverage table must keep at least one row: an SLA that covers nothing is not a document.
+    const group = k.startsWith('sw_on') ? SOFTWARE.map((s) => 'sw_on' + s.n) : SERVICES.map((_, i) => 'svc_on' + (i + 1));
+    if (!e.target.checked && !group.some((g) => D[g])) {
+      D[k] = true; e.target.checked = true;
+      toast(k.startsWith('sw_on') ? 'Keep at least one software component switched on.' : 'Keep at least one support service switched on.');
+      return;
+    }
+    e.target.closest('.trow').classList.toggle('off', !e.target.checked);
+  }
   save();
   if (RESHAPE.has(k)) { renderAll(); return; }
   renderSteps(); markEmpty(); schedulePreview();
@@ -678,6 +749,9 @@ app.addEventListener('click', (e) => {
   else if (t.id === 'btnTeam') openTeam(true);
   else if (t.id === 'btnCloseTeam') openTeam(false);
   else if (t.id === 'btnPaperSize') togglePaperSize();
+  else if (t.id === 'btnZoomIn') setPaperZoom(1);
+  else if (t.id === 'btnZoomOut') setPaperZoom(-1);
+  else if (t.id === 'btnZoomFit') setPaperZoom(0);
   else if (t.hasAttribute('data-undo-all')) undoWording();
   else if (t.dataset.undo !== undefined) undoWording(t.dataset.undo);
   else if (t.dataset.showPid !== undefined) showPara(t.dataset.showPid);
